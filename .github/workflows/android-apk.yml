@@ -1,0 +1,69 @@
+# Builds the Android APK.
+#
+#   push to main           → APK as a workflow artifact (download from the run)
+#   tag  v*                → APK attached to a GitHub Release (the share link)
+#
+# Required repo variable (Settings → Secrets and variables → Actions → Variables):
+#   BACKEND_URL — the deployed backend, e.g. https://bijli-sathi-api.onrender.com
+# Without it the built app would have no backend to call, so the build fails fast.
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require BACKEND_URL
+        run: |
+          if [ -z "${{ vars.BACKEND_URL }}" ]; then
+            echo "::error::Set repo variable BACKEND_URL to the deployed backend URL first."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build web app
+        working-directory: app
+        env:
+          VITE_API_BASE: ${{ vars.BACKEND_URL }}
+        run: npm ci && npm run build
+
+      - name: Sync Capacitor
+        working-directory: app
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bijli-sathi-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/android/app/build/outputs/apk/debug/app-debug.apk

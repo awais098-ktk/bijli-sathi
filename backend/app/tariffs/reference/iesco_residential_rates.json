@@ -1,0 +1,159 @@
+{
+  "utility": "IESCO",
+  "kind": "residential_single_rate_charges",
+  "note": "Notified variable energy charges and fixed charges for residential single-rate (Non-TOU) consumers with a sanctioned load of less than 5 kW (tariff A-1(a)), for reference. A variable charge is not a customer's final cost per unit: the Fuel Price Adjustment, quarterly adjustments, electricity duty, taxes and other bill items are charged separately. SmartBijli does not calculate bills with them.",
+  "versions": [
+    {
+      "rate_version": "IESCO-A1A-2026-02",
+      "tariff": "A-1(a)",
+      "tariff_title": "A-1 General Supply Tariff - Residential, a) sanctioned load less than 5 kW",
+      "tariff_title_note": "S.R.O. 279(I)/2026 (Annex-A-1, page 12 of 51) heads this block \"For Sanctioned load less than 5 kW\"; the IESCO Tariff Guide heads it \"For Sanctioned load up to 5 kW\". Both list A-1(b) Time of Use as \"For Sanctioned load 5 kW & above\", so SmartBijli treats a load of exactly 5 kW as not A-1(a).",
+      "max_load_kw_exclusive": 5,
+      "notification": "S.R.O. 279(I)/2026",
+      "notification_date": "2026-02-12",
+      "effective_from": "2026-02-12",
+      "effective_note": "The notification, dated 12 February 2026, says the Federal Government notifies NEPRA's decision of 11 February 2026 \"immediately\", so it took effect on 12 February 2026. Bills for March 2026 and later are matched to these rates. A February 2026 bill is not matched or excluded automatically: whether these rates applied to it depends on its meter-reading period, which SmartBijli cannot confirm, so the rates are shown and marked uncertain. January 2026 and earlier bills are not matched to them.",
+      "applies_from": "2026-02-12",
+      "applies_until": null,
+      "variable_unit": "PKR/kWh",
+      "fixed_unit": "PKR/kW/month",
+      "rate_basis": "GOP applicable variable charges (Rs/kWh, column D) and fixed charges (Rs/kW/M, column B), A-1 General Supply Tariff - Residential, Annex-A-1 of the notification.",
+      "not_included": [
+        "Fuel Price Adjustment (FPA)",
+        "Quarterly tariff adjustments",
+        "Electricity duty, sales tax and other taxes",
+        "Other surcharges and bill items, such as the TV fee"
+      ],
+      "notes": [
+        {"id": "fixed_by_sanctioned_load", "text": "The fixed charges for Non-ToU domestic consumers shall be applicable based on the sanctioned load."},
+        {"id": "lifeline_no_fixed", "text": "Fixed charges are levied on all domestic consumers except lifeline consumers."},
+        {"id": "minimum_charge", "text": "Under tariff A-1 there is a minimum monthly customer charge even if no energy is consumed (single phase Rs. 75, three phase Rs. 150 per consumer per month), but not for consumers who pay monthly fixed charges."},
+        {"id": "previous_slab_protected", "text": "As per the Authority's decision only protected residential consumers will be given the benefit of one previous slab."},
+        {"id": "lifeline_no_slab_benefit", "text": "As per the Authority's decision, residential lifeline consumers will not be given any slab benefit."}
+      ],
+      "recorded_on": "2026-11-11",
+      "recorded_from": "Rates as listed by the project owner, checked by SmartBijli against the IESCO Tariff Guide web page (read 11 November 2026) and against the scanned notification (Annex-A-1, page 12 of 51, read from the page image); not machine-read from the scan.",
+      "rows": [
+        {"id": "A1a-LL-50", "sr": "i", "status": "lifeline", "slab": "Up to 50 units", "min_units": 0, "max_units": 50,
+         "variable": 3.95, "fixed": null, "label_note": null},
+        {"id": "A1a-LL-100", "sr": "ii", "status": "lifeline", "slab": "51–100 units", "min_units": 51, "max_units": 100,
+         "variable": 7.74, "fixed": null,
+         "label_note": "S.R.O. 279(I)/2026 prints this row as \"51 - 100 Units - Life Line\"; the IESCO Tariff Guide prints \"01 - 100 Units - Life Line\". SmartBijli keeps the notification's slab."},
+        {"id": "A1a-P-100", "sr": "iii", "status": "protected", "slab": "1–100 units", "min_units": 1, "max_units": 100,
+         "variable": 10.54, "fixed": 200, "label_note": null},
+        {"id": "A1a-P-200", "sr": "iv", "status": "protected", "slab": "101–200 units", "min_units": 101, "max_units": 200,
+         "variable": 13.01, "fixed": 300, "label_note": null},
+        {"id": "A1a-U-100", "sr": "v", "status": "unprotected", "slab": "1–100 units", "min_units": 1, "max_units": 100,
+         "variable": 22.44, "fixed": 275, "label_note": null},
+        {"id": "A1a-U-200", "sr": "vi", "status": "unprotected", "slab": "101–200 units", "min_units": 101, "max_units": 200,
+         "variable": 28.91, "fixed": 300, "label_note": null},
+        {"id": "A1a-U-300", "sr": "vii", "status": "unprotected", "slab": "201–300 units", "min_units": 201, "max_units": 300,
+         "variable": 33.10, "fixed": 350, "label_note": null},
+        {"id": "A1a-U-400", "sr": "viii", "status": "unprotected", "slab": "301–400 units", "min_units": 301, "max_units": 400,
+         "variable": 36.46, "fixed": 400, "label_note": null},
+        {"id": "A1a-U-500", "sr": "ix", "status": "unprotected", "slab": "401–500 units", "min_units": 401, "max_units": 500,
+         "variable": 38.95, "fixed": 500, "label_note": null},
+        {"id": "A1a-U-600", "sr": "x", "status": "unprotected", "slab": "501–600 units", "min_units": 501, "max_units": 600,
+         "variable": 40.22, "fixed": 675, "label_note": null},
+        {"id": "A1a-U-700", "sr": "xi", "status": "unprotected", "slab": "601–700 units", "min_units": 601, "max_units": 700,
+         "variable": 41.85, "fixed": 675, "label_note": null},
+        {"id": "A1a-U-700+", "sr": "xii", "status": "unprotected", "slab": "Above 700 units", "min_units": 701, "max_units": null,
+         "variable": 47.20, "fixed": 675, "label_note": null}
+      ],
+      "eligibility": {
+        "protected": {
+          "max_units": 200,
+          "months": 6,
+          "text": "\"Protected consumers\" mean Non-ToU residential consumers consuming ≤ 200 kWh per month consistently for the past 6 months.",
+          "reading": "SmartBijli checks the 6 billing months before the bill's month, from the history printed on the bill. Every one of them must be read, and each must be 200 units or less. Residential Non-ToU consumers not falling under the protected category are un-protected."
+        },
+        "lifeline": {
+          "max_units": 100,
+          "months": 12,
+          "max_load_kw": 1,
+          "text": "\"Life Line Consumer\" means those residential consumers having single phase electric connection with a sanctioned load up to 1 kW. The lifeline consumers to include residential Non-Time of Use (Non-ToU) consumers having maximum of last twelve months and current month's consumption ≤100 units.",
+          "reading": "SmartBijli confirms lifeline status only when the bill itself prints it, the sanctioned load is 1 kW or less, and this month and the 12 months before it are 100 units or less. Bills do not give SmartBijli the connection's phase, so it never decides lifeline status from consumption alone."
+        },
+        "pro_rata": {
+          "normal_period": "calendar_month_days",
+          "rounding": "nearest",
+          "text": "In the event of force majeure or any unforeseen situation, if billing cycle exceeds beyond the defined billing period then pro-rata billing be carried out ... Protected Consumers: If meter reading exceeds 200 units e.g. 208 units in 33 days, then the calculated units for such month (if calendar month is of 30 days) will be 189 (208/33=6.3x30=189) which are less than 200 units ... First 189 units will be charged as per protected status in the current month and remaining exceeding 19 units will be carried forward for the next billing cycle. The Protected status will remain intact in the current month.",
+          "example": {"units": 208, "billing_days": 33, "month_days": 30, "normalized_units": 189, "carried_forward": 19},
+          "reading": "When the bill gives a month's billing period in days and it is longer than that calendar month, SmartBijli scales the units to the month (units / billing days x days in the month, rounded to the nearest unit; this gives the manual's 49, 99, 189 and 281 in all four of its examples) before comparing them with the 200-unit protected limit or choosing a slab. Bills read today do not give the billing period, so a past month above 200 units leaves the status undetermined rather than unprotected. SmartBijli reads \"calendar month\" as the billing month's own number of days; the manual's examples only show a 30-day month."
+        },
+        "cycle_span": {
+          "applies_to": "lifeline",
+          "status": "engineering_assumption",
+          "verified": false,
+          "assumption": "The meter reading for a bill month is taken no earlier than the first day of the calendar month before it. This is SmartBijli's engineering assumption, not an official rule: IESCO's tariff terms and NEPRA's Consumer Service Manual say a billing month is normally 31 days or less and that meters are normally read on the same dates each month, but they do not fix the reading dates, and the bill does not print the reading dates of past months.",
+          "anchor_months_before": 1,
+          "text": "\"Month or Billing Period\", unless otherwise defined for any particular tariff category, means a billing month of 31 days or less reckoned from the date of last meter reading. If, for any reason, the scheduled reading period of a consumer exceeds the number of days in a calendar month, the total consumption should be prorated to match the number of days in that calendar month for determining the applicable slab rate ... The meter reading program shall be prepared in such a way that the meters of a batch are normally read on the same dates each month.",
+          "reading": "Pro-rata can bring a month above 100 units within the lifeline limit only if that month's billing cycle was long enough. Consecutive billing cycles cannot overlap, so their lengths add up to at most the days between two meter readings. SmartBijli adds up, for this month and each month of the printed history before it, the shortest cycle that would bring the month within 100 units after pro-rata (one day for a month already within it, nothing for a month not read), and compares the total with the days from the earliest possible start of those cycles to this bill's meter reading date (or, if that is not read, its issue date). The earliest start allowed is generous: the reading of a bill month is taken to be no earlier than the first day of the calendar month before it, although the terms say a billing month is normally 31 days or less. When even that span is too short, lifeline status would be excluded if the assumption holds. Because the assumption is not an official rule, this finding never decides the consumer's status or an exemption: lifeline stays possible until the actual reading dates or an authoritative document establish the billing cycles. The billed tariff and the absence of carried-forward units are not used.",
+          "sources": [
+            {
+              "title": "NEPRA determination for IESCO in light of revised annual rebasing timelines (TRF-607 & TRF-608), Annex-V: Terms and Conditions of Tariff",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-01-07",
+              "locator": "Annex-V, Part-I, General Definitions, definition 1 (PDF page 20; Annex page 1)",
+              "role": "A billing month is 31 days or less from the last meter reading; a longer reading period is prorated to the calendar month to determine the slab.",
+              "url": "https://nepra.org.pk/tariff/Tariff/DISCOs/Rebasing%20Decisions/TRF-607%20AND%20608%20IESCO%20MATTER%20OF%20REQUEST%20BY%20IESCO%20FOR%20DETERMINATION%20OF%20TARIFF%20OF%20REVISED%20ANNUAL%20REBASING%2007-01-2026%20246-53.PDF"
+            },
+            {
+              "title": "NEPRA Consumer Service Manual (CSM), revised 2025",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2025-11-26",
+              "locator": "Chapter 6, clauses 6.1.1 and 6.1.1.1(a)-(c), printed pages 41-42 (PDF pages 45-46)",
+              "role": "Meters of a batch are normally read on the same dates each month; pro-rata applies to lifeline consumers (54 units in 33 days is 49; 109 units in 33 days is 99) and to protected consumers.",
+              "url": "https://nepra.org.pk/Legislation/7-Manuals/2025/CONSUMER%20SERVICE%20MANUAL%20(CSM)%20REVISED%202025.pdf"
+            }
+          ]
+        },
+        "sources": [
+          {
+            "title": "NEPRA determination of IESCO tariff of revised annual rebasing (TRF-607 & TRF-608)",
+            "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+            "document_date": "2026-01-07",
+            "locator": "Annex-V, Part-II, A-1 Residential, Definition, page 21",
+            "role": "IESCO's current tariff terms and conditions, with the protected and lifeline definitions.",
+            "url": "https://nepra.org.pk/tariff/Tariff/DISCOs/Rebasing%20Decisions/TRF-607%20AND%20608%20IESCO%20MATTER%20OF%20REQUEST%20BY%20IESCO%20FOR%20DETERMINATION%20OF%20TARIFF%20OF%20REVISED%20ANNUAL%20REBASING%2007-01-2026%20246-53.PDF"
+          },
+          {
+            "title": "NEPRA decision on the Federal Government's policy guidelines for residential consumers (TRF-100, XWDISCOs)",
+            "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+            "document_date": "2021-09-23",
+            "locator": "Paragraph 11(ii), page 8",
+            "role": "The decision that created the protected category and widened the lifeline definition.",
+            "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2021/TRF-100%20Determination%20XWDISCOs%2023-09-2021%2037543-45.PDF"
+          },
+          {
+            "title": "NEPRA Consumer Service Manual (CSM), revised 2025",
+            "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+            "document_date": "2025-11-26",
+            "locator": "Chapter 6, clause 6.1.1.1(a)-(c), printed page 41 (PDF page 45)",
+            "role": "Pro-rata billing when a billing cycle is longer than the defined period, with the 208 units in 33 days example for protected consumers. The manual is dated \"as on November 26, 2025\". The copy on IESCO's website (storage/downloads/November2025) is the January 2021 manual, which does not contain this clause.",
+            "url": "https://nepra.org.pk/Legislation/7-Manuals/2025/CONSUMER%20SERVICE%20MANUAL%20(CSM)%20REVISED%202025.pdf"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "title": "IESCO Tariff Guide",
+          "publisher": "Islamabad Electric Supply Company (IESCO)",
+          "document_date": null,
+          "date_note": "No publication date is recorded for this web page.",
+          "locator": "A-1 General Supply Tariff - Residential, a) (S.R.O. No. 279(I)/2026, February 2026)",
+          "role": "IESCO's published list of these residential rates and fixed charges.",
+          "url": "https://www.iesco.com.pk/tariff-guide"
+        },
+        {
+          "title": "S.R.O. 279(I)/2026: notification of NEPRA's decision of 11 February 2026 on the tariff of XWDISCOs and K-Electric",
+          "publisher": "Government of Pakistan, Ministry of Energy (published on the NEPRA website)",
+          "document_date": "2026-02-12",
+          "locator": "Annex-A-1, A-1 General Supply Tariff - Residential, page 12 of 51",
+          "role": "The notification that sets these rates and fixed charges.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279%281%292026%20dated%2012-02-2026.pdf"
+        }
+      ]
+    }
+  ]
+}

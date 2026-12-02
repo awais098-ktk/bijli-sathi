@@ -1,0 +1,85 @@
+{
+  "utility": "IESCO",
+  "kind": "tou_variable_charges",
+  "note": "Notified peak and off-peak variable energy charges for time-of-use (TOU) tariffs, for reference. They are not a customer's final cost per unit: fixed charges, the Fuel Price Adjustment, quarterly adjustments, taxes and other bill items are charged separately and are not included. SmartBijli does not calculate bills with them.",
+  "versions": [
+    {
+      "rate_version": "IESCO-TOU-2026-02",
+      "notification": "S.R.O. 279(I)/2026",
+      "notification_date": "2026-02-12",
+      "effective_from": "2026-02-12",
+      "effective_note": "The notification, dated 12 February 2026, says the Federal Government notifies NEPRA's decision of 11 February 2026 \"immediately\". SmartBijli uses these rates only for whole billing months after that date, from March 2026; February 2026 and earlier bills are not matched to them.",
+      "applies_from": "2026-02-12",
+      "applies_until": null,
+      "unit": "PKR/kWh",
+      "rate_basis": "GOP applicable variable charges (Rs/kWh) for time-of-use consumers, Annex-A-1 of the notification.",
+      "not_included": [
+        "Fixed charges (charged separately each month, per connection or per kW of load)",
+        "Fuel Price Adjustment (FCA)",
+        "Quarterly tariff adjustments",
+        "Electricity duty, sales tax and other taxes",
+        "Other bill items, such as the TV fee"
+      ],
+      "recorded_on": "2026-11-10",
+      "recorded_from": "Rates as listed by the project owner from the IESCO Tariff Guide, checked against the scanned notification (Annex-A-1, pages 12 and 13 of 51); not machine-read from the documents.",
+      "rows": [
+        {"id": "A-1-TOU", "group": "Residential", "code": "A-1", "family": "A1",
+         "description": "Time of Use, sanctioned load 5 kW and above", "min_load_kw": 5, "min_inclusive": true, "max_load_kw": null,
+         "peak": 46.85, "off_peak": 34.53, "other_codes": [], "code_note": null},
+        {"id": "A-2-TOU", "group": "Commercial", "code": "A-2", "family": "A2",
+         "description": "Time of Use", "min_load_kw": null, "min_inclusive": true, "max_load_kw": null,
+         "peak": 43.82, "off_peak": 35.15, "other_codes": [], "code_note": null},
+        {"id": "B1b", "group": "Industrial", "code": "B1(b)", "family": "B1",
+         "description": "Time of Use, up to 25 kW", "min_load_kw": null, "min_inclusive": true, "max_load_kw": 25,
+         "peak": 35.74, "off_peak": 25.48, "other_codes": [], "code_note": null},
+        {"id": "B2b", "group": "Industrial", "code": "B2(b)", "family": "B2",
+         "description": "Time of Use, above 25 kW up to 500 kW", "min_load_kw": 25, "min_inclusive": false, "max_load_kw": 500,
+         "peak": 35.68, "off_peak": 22.83, "other_codes": [], "code_note": null},
+        {"id": "B3-TOU", "group": "Industrial", "code": "B3", "family": "B3",
+         "description": "Time of Use, 11/33 kV, up to 5,000 kW", "min_load_kw": null, "min_inclusive": true, "max_load_kw": 5000,
+         "peak": 35.68, "off_peak": 23.67, "other_codes": [], "code_note": null},
+        {"id": "B4-TOU", "group": "Industrial", "code": "B4", "family": "B4",
+         "description": "Time of Use, 66/132 kV and above", "min_load_kw": null, "min_inclusive": true, "max_load_kw": null,
+         "peak": 35.68, "off_peak": 23.38, "other_codes": [], "code_note": null},
+        {"id": "C1c", "group": "Single-point supply", "code": "C-1(c)", "family": "C1",
+         "description": "Time of Use, 400/230 V, 5 kW up to 500 kW", "min_load_kw": 5, "min_inclusive": true, "max_load_kw": 500,
+         "peak": 46.31, "off_peak": 37.54, "other_codes": [], "code_note": null},
+        {"id": "C2b", "group": "Single-point supply", "code": "C-2(b)", "family": "C2",
+         "description": "Time of Use, 11/33 kV, up to 5,000 kW", "min_load_kw": null, "min_inclusive": true, "max_load_kw": 5000,
+         "peak": 46.31, "off_peak": 36.03,
+         "other_codes": ["C-1(b)"], "code_note": "The IESCO Tariff Guide labels this row C-1(b) (reported by the project owner, 10 November 2026). S.R.O. 279(I)/2026, Annex-A-1 (page 12 of 51), labels it C-2(b) and uses C-1(b) for single-point supply at 400 V, 5 kW up to 500 kW, which is not time-of-use. SmartBijli keeps the notification's code."},
+        {"id": "C3b", "group": "Single-point supply", "code": "C-3(b)", "family": "C3",
+         "description": "Time of Use, 66 kV and above, sanctioned load above 5,000 kW", "min_load_kw": 5000, "min_inclusive": false, "max_load_kw": null,
+         "peak": 46.31, "off_peak": 35.76, "other_codes": [], "code_note": null},
+        {"id": "D1b", "group": "Agriculture", "code": "D-1(b)", "family": "D1",
+         "description": "SCARP, Time of Use, 5 kW and above", "min_load_kw": 5, "min_inclusive": true, "max_load_kw": null,
+         "peak": 42.79, "off_peak": 34.71, "other_codes": [], "code_note": null},
+        {"id": "D2b", "group": "Agriculture", "code": "D-2(b)", "family": "D2",
+         "description": "Agricultural tube-wells, Time of Use, 5 kW and above", "min_load_kw": 5, "min_inclusive": true, "max_load_kw": null,
+         "peak": 29.54, "off_peak": 28.69, "other_codes": [], "code_note": null},
+        {"id": "K-AJK-TOU", "group": "Special contracts", "code": "AJK", "family": "AJK",
+         "description": "Azad Jammu & Kashmir (AJK), Time of Use", "min_load_kw": null, "min_inclusive": true, "max_load_kw": null,
+         "peak": 28.85, "off_peak": 25.73, "other_codes": [], "code_note": null}
+      ],
+      "sources": [
+        {
+          "title": "IESCO Tariff Guide",
+          "publisher": "Islamabad Electric Supply Company (IESCO)",
+          "document_date": null,
+          "date_note": "No publication date is recorded for this web page.",
+          "locator": "Schedule of electricity tariffs, February 2026 (S.R.O. 279(I)/2026)",
+          "role": "IESCO's published list of these peak and off-peak rates.",
+          "url": "https://www.iesco.com.pk/tariff-guide"
+        },
+        {
+          "title": "S.R.O. 279(I)/2026: notification of NEPRA's decision of 11 February 2026 on the tariff of XWDISCOs and K-Electric",
+          "publisher": "Government of Pakistan, Ministry of Energy (published on the NEPRA website)",
+          "document_date": "2026-02-12",
+          "locator": "Annex-A-1, GOP applicable variable charges, pages 12 and 13 of 51",
+          "role": "The notification that sets these rates.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279%281%292026%20dated%2012-02-2026.pdf"
+        }
+      ]
+    }
+  ]
+}

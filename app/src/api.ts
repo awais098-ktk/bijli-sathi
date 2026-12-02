@@ -1,0 +1,70 @@
+/** Calls to the stateless Bijli Sathi backend. */
+
+/** Empty in dev (Vite proxy); the deployed backend URL is baked in at build time. */
+const API_BASE: string = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
+
+export interface BillPayload {
+  bill: {
+    month: string | null
+    amount_due_pkr: number | null
+    due_date: string | null
+    units_kwh: number | null
+    payable_after_due_pkr: number | null
+    reading_date: string | null
+    issue_date: string | null
+  }
+  data: Record<string, unknown>
+  model?: string
+  /** Canonical number actually used — IESCO renumbered consumers; old numbers resolve to new ones. */
+  reference_number?: string
+  /** Set only when the number the customer gave was an old-format one. */
+  resolved_reference?: string | null
+}
+
+/** The IESCO portal needs the customer to read a captcha — returned instead of the bill. */
+export interface CaptchaPayload {
+  code: 'captcha_required' | 'captcha_retry'
+  session_id: string
+  captcha_image: string
+  resolved_reference?: string | null
+}
+
+export interface ApiError { code: string; detail: string }
+
+export function isCaptcha(x: unknown): x is CaptchaPayload {
+  return typeof x === 'object' && x !== null && 'session_id' in x && 'captcha_image' in x
+}
+
+export async function health(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/health`, { signal: AbortSignal.timeout(90_000) })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+export async function lookupBill(
+  referenceNumber: string,
+  ruCode: 'U' | 'R',
+  sessionId?: string,
+  captchaAnswer?: string,
+): Promise<BillPayload | CaptchaPayload> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/bill/lookup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reference_number: referenceNumber, ru_code: ruCode,
+        session_id: sessionId ?? null, captcha_answer: captchaAnswer ?? null,
+      }),
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch {
+    throw { code: 'offline', detail: '' } as ApiError
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
+  return body as BillPayload | CaptchaPayload
+}

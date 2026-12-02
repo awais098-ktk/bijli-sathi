@@ -1,0 +1,54 @@
+{
+  "utility": "IESCO",
+  "kind": "seasonal_peak_hours",
+  "note": "General peak-hour windows for IESCO time-of-use tariffs. They apply only to bills charged at peak and off-peak rates. No tariff rates are held here.",
+  "versions": [
+    {
+      "schedule_version": "IESCO-PEAK-2023-07",
+      "applies_from": "2023-07-14",
+      "applies_from_note": "Date of the 2023 determination. The exact effective date is not recorded here, so bills before this date get no schedule. A document's publication date is not necessarily the date it took effect.",
+      "applies_until": null,
+      "recorded_on": "2026-11-10",
+      "recorded_from": "Seasonal timings as specified by the project owner from the NEPRA determinations below (primary: 7 January 2026, Annex V, Part I, item 10, page 20); not machine-read from the documents.",
+      "seasons": [
+        {"name": "December to February", "months": [12, 1, 2], "peak": [{"start": "17:00", "end": "21:00"}]},
+        {"name": "March to May", "months": [3, 4, 5], "peak": [{"start": "18:00", "end": "22:00"}]},
+        {"name": "June to August", "months": [6, 7, 8], "peak": [{"start": "19:00", "end": "23:00"}]},
+        {"name": "September to November", "months": [9, 10, 11], "peak": [{"start": "18:00", "end": "22:00"}]}
+      ],
+      "off_peak": "The remaining 20 hours of the day.",
+      "sources": [
+        {
+          "title": "NEPRA determination of IESCO tariff of revised annual rebasing (TRF-607 & TRF-608)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-01-07",
+          "locator": "Annex V, Part I, item 10, page 20",
+          "role": "Primary source for the seasonal peak-hour timings.",
+          "url": "https://nepra.org.pk/tariff/Tariff/DISCOs/Rebasing%20Decisions/TRF-607%20AND%20608%20IESCO%20MATTER%20OF%20REQUEST%20BY%20IESCO%20FOR%20DETERMINATION%20OF%20TARIFF%20OF%20REVISED%20ANNUAL%20REBASING%2007-01-2026%20246-53.PDF"
+        },
+        {
+          "title": "IESCO Tariff Guide",
+          "publisher": "Islamabad Electric Supply Company (IESCO)",
+          "document_date": null,
+          "date_note": "No publication date is recorded for this web page.",
+          "role": "Tariff-rate information. SmartBijli does not use it for any calculation.",
+          "url": "https://www.iesco.com.pk/tariff-guide"
+        },
+        {
+          "title": "NEPRA determination of IESCO tariff, FY 2023-24 (TRF-607 & TRF-608)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2023-07-14",
+          "role": "Earlier determination with the seasonal peak-hour timings.",
+          "url": "https://nepra.org.pk/tariff/Tariff/DISCOs/IESCO/2023/TRF-607%20&TRF%20608%20IESCO%20FY%202023%2024%2014-07-2023%2018263-69.PDF"
+        },
+        {
+          "title": "NEPRA decision on IESCO tariff adjustment/indexation, FY 2025-26 (TRF-607 & TRF-608)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2025-06-23",
+          "role": "Continues the existing peak/off-peak mechanism.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2025/23-06-2025/TRF-607%20&%20TRF-608%20ADJUSTMENT-INDEXATION%20IESCO%2023-06-2025%209289-95.pdf"
+        }
+      ]
+    }
+  ]
+}

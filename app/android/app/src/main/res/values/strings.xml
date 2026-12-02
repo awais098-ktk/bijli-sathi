@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Bijli Sathi</string>
+    <string name="title_activity_main">Bijli Sathi</string>
+    <string name="package_name">pk.bijlisathi.app</string>
+    <string name="custom_url_scheme">pk.bijlisathi.app</string>
+</resources>

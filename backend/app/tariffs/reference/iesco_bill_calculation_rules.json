@@ -1,0 +1,1202 @@
+{
+  "utility": "IESCO",
+  "kind": "bill_calculation_rules",
+  "rules_version": "IESCO-CALC-2026-11h",
+  "recorded_on": "2026-11-16",
+  "note": "How SmartBijli recalculates an IESCO bill. Rates and slabs are not repeated here: they stay in iesco_residential_rates.json. A component is recalculated only when its rule_status is \"verified\" and a rate with a source covers the bill's period; otherwise the printed amount is kept and marked as not independently recalculated. No rate here is ever fetched from the internet during a calculation.",
+  "residential_single_rate": {
+    "applies_to_rate_versions": [
+      "IESCO-A1A-2026-02"
+    ],
+    "slab_method": {
+      "protected": {
+        "method": "previous_slab_benefit",
+        "source_note_id": "previous_slab_protected",
+        "text": "As per the Authority's decision only protected residential consumers will be given the benefit of one previous slab.",
+        "interpretation": "SmartBijli charges the units up to the top of the previous protected slab at that slab's rate and the remaining units at the rate of the slab the month falls in (150 units: 100 units at the 1-100 rate and 50 units at the 101-200 rate). A month in the first slab is charged entirely at the first slab's rate."
+      },
+      "unprotected": {
+        "method": "single_slab",
+        "source_note_id": "previous_slab_protected",
+        "text": "As per the Authority's decision only protected residential consumers will be given the benefit of one previous slab.",
+        "interpretation": "Un-protected consumers get no previous-slab benefit, so every unit of the month is charged at the rate of the slab the month falls in."
+      },
+      "lifeline": {
+        "method": "single_slab",
+        "source_note_id": "lifeline_no_slab_benefit",
+        "text": "As per the Authority's decision, residential lifeline consumers will not be given any slab benefit.",
+        "interpretation": "Every unit of the month is charged at the rate of the lifeline slab the month falls in."
+      },
+      "method_note": "The notification states which consumers get a slab benefit; it does not print a worked example. The way the benefit is split (shown in each interpretation) is SmartBijli's reading of that rule and is shown to the customer with the calculation."
+    },
+    "fixed_charges": {
+      "method": "rate_per_kw_times_sanctioned_load",
+      "row": "slab_of_the_month",
+      "source_note_ids": [
+        "fixed_by_sanctioned_load",
+        "lifeline_no_fixed"
+      ],
+      "interpretation": "The fixed charge of the slab the month falls in (PKR per kW per month) multiplied by the sanctioned load in kW. Lifeline consumers pay no fixed charge.",
+      "open_questions": [
+        "Whether the fixed charge is reduced or increased for a billing cycle longer or shorter than the month is not recorded; such bills are marked for review.",
+        "For a protected consumer given the previous-slab benefit, SmartBijli uses the fixed charge of the slab the month falls in, not the previous slab's."
+      ],
+      "corroboration": [
+        {
+          "title": "Fixed power charge to be levied per kW, not per connection",
+          "publisher": "Dawn",
+          "kind": "press_report",
+          "document_date": null,
+          "date_note": "Published after NEPRA's decision of 11 February 2026; the exact date was not recorded.",
+          "role": "Reports that the Rs200-675 domestic fixed charges are per kW of sanctioned load per month, not per connection, and that lifeline consumers are excluded.",
+          "url": "https://www.dawn.com/news/1972483"
+        }
+      ],
+      "official_basis": [
+        {
+          "title": "NEPRA decision of 11 February 2026 on the Federal Government motion and policy guidelines for rationalization of tariff of XWDISCOs and K-Electric (enclosed with S.R.O. 279(I)/2026)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-02-11",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279%281%292026%20dated%2012-02-2026.pdf",
+          "locator": "Paragraph 19, page 9 of 51",
+          "role": "\"fixed charges have been levied / revised on domestic consumers, other than lifeline consumers, ranging from Rs.200/kW/ month to Rs.675/kW/month\"; Annex-A-1 note: \"The fixed charges for Non-ToU domestic consumers shall be applicable based on the sanctioned load.\""
+        }
+      ]
+    },
+    "determined_variable_rates": {
+      "rate_version": "IESCO-A1A-2026-02",
+      "column": "C",
+      "column_title": "Uniform determined tariff with PYA variable charges (Rs/kWh)",
+      "read_quality": "Read by eye from a low-resolution scan of Annex-A-1 (S.R.O. 279(I)/2026, page 12 of 51, PDF page 15). Enlarging the scan does not resolve the digits further: every row is recorded as uncertain, so these values can only give conditional amounts, never a verified one.",
+      "rows": {
+        "A1a-LL-50": 36.13,
+        "A1a-LL-100": 36.13,
+        "A1a-P-100": 34.55,
+        "A1a-P-200": 29.06,
+        "A1a-U-100": 29.95,
+        "A1a-U-200": 34.37,
+        "A1a-U-300": 33.71,
+        "A1a-U-400": 34.53,
+        "A1a-U-500": 33.97,
+        "A1a-U-600": 33.58,
+        "A1a-U-700": 33.97,
+        "A1a-U-700+": 34.57
+      },
+      "sources": [
+        {
+          "title": "S.R.O. 279(I)/2026: notification of NEPRA's decision of 11 February 2026 on the tariff of XWDISCOs and K-Electric",
+          "publisher": "Government of Pakistan, Ministry of Energy (published on the NEPRA website)",
+          "document_date": "2026-02-12",
+          "locator": "Annex-A-1, A-1 General Supply Tariff - Residential, column C, page 12 of 51",
+          "role": "The uniform determined variable charges, next to the GOP applicable charges (column D) that SmartBijli charges.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279%281%292026%20dated%2012-02-2026.pdf"
+        }
+      ],
+      "legibility_confirmed_rows": [],
+      "readable_rows": [
+        "A1a-U-300"
+      ],
+      "readable_rows_note": "Rows whose figure can be read from the scan with reasonable confidence; still unconfirmed. Every other row is not shown, because its digits cannot be read reliably."
+    },
+    "bill_mechanics_hypothesis": {
+      "verified": false,
+      "text": "Candidate reading of IESCO's \"Bill Charges Breakdown\": Total Electricity Charges = units x the determined rate (column C) + fixed charges + the PHL / debt servicing surcharge + quarterly adjustment; Subsidies = units x (column C - column D); Net Electricity Charges = their difference. Not stated in any recorded official document; confirm with the bill's QR detail or IESCO before treating it as established."
+    },
+    "pro_rata": {
+      "verified_for": [
+        "protected",
+        "lifeline"
+      ],
+      "note": "The Consumer Service Manual (revised 26 November 2025, clause 6.1.1.1) gives the worked example for a protected consumer (208 units in 33 days: 189 units charged, 19 carried forward, status kept). SmartBijli applies the same scaling to lifeline consumers, whose status the clause also protects. For un-protected consumers the units are scaled the same way, but the result is marked for review because the recorded text does not give their example."
+    },
+    "tariff_differential_subsidy": {
+      "comparison": "units of each slab x (column C uniform determined tariff with PYA - column D GOP applicable variable charge)",
+      "applies_when": [
+        "the bill is on A-1(a) and its rate version covers the billing month",
+        "the consumer's status (lifeline, protected or un-protected) is established, so the slab rows are known",
+        "column C is above column D for every slab row used (otherwise there is no subsidy but a cross-subsidy)",
+        "the column C figures used are confirmed legible"
+      ],
+      "official_basis": [
+        {
+          "title": "NEPRA decision of 11 February 2026 on the Federal Government motion and policy guidelines for rationalization of tariff of XWDISCOs and K-Electric (enclosed with S.R.O. 279(I)/2026)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-02-11",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279%281%292026%20dated%2012-02-2026.pdf",
+          "locator": "Paragraphs 4(i), 20 and 21, pages 1 and 9 of 51",
+          "role": "The GOP applicable uniform tariff is set within the determined revenue requirement and the \"already budgeted Tariff differential subsidy (TDS) of Rs.249 billion\" for CY 2026."
+        }
+      ],
+      "not_established": "No recorded official document says that the bill's \"Subsidies\" line is calculated as column C minus column D.",
+      "conflicting_evidence": [
+        {
+          "title": "NEPRA decision of 11 February 2026 on the Federal Government motion and policy guidelines for rationalization of tariff of XWDISCOs and K-Electric (enclosed with S.R.O. 279(I)/2026)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-02-11",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279%281%292026%20dated%2012-02-2026.pdf",
+          "locator": "Paragraph 15 table, page 5 of 51 (Ministry of Energy snapshot, presented in the motion)",
+          "role": "Shows \"Non-Prot. 201-300\" with a cost of service of Rs 36.13/kWh against GoP Rs 33.10/kWh, a subsidy of Rs 3.02/kWh. That measure (206 x 3.02 = Rs 622) does not match the July bill's printed Rs 126; the column C difference (Rs 0.61/kWh, Rs 125.66) does."
+        }
+      ]
+    }
+  },
+  "bill_lines": {
+    "total_electricity_charges": {
+      "composition": [
+        "energy_charges",
+        "fixed_charges"
+      ],
+      "composition_verified": false,
+      "note": "The bill's \"Total Electricity Charges\" line is compared with SmartBijli's variable plus fixed charges. Which other items IESCO adds into that line (for example a quarterly adjustment or a financing cost surcharge) is not established, so a difference is reported and never hidden."
+    }
+  },
+  "components": [
+    {
+      "id": "fpa",
+      "name": "Basic FPA (before taxes)",
+      "group": "adjustment",
+      "printed_field": "fpa_base_pkr",
+      "method": "per_kwh_reference_month_units",
+      "rule_status": "verified",
+      "what": "A monthly adjustment for the difference between the fuel cost NEPRA assumed in the tariff and the actual fuel cost of a past month.",
+      "base_text": "NEPRA notifies a rate per unit for a reference month. It is shown separately on the bill and charged on the units billed in that reference month, in a later billing month.",
+      "exempt_consumer_statuses": [
+        "lifeline"
+      ],
+      "exemptions_text": "Not applicable to lifeline consumers, electric vehicle charging stations and consumers on a pre-paid tariff.",
+      "status_note": "Recalculated only for billing months whose NEPRA decision is recorded, and only when the bill prints the reference month's units.",
+      "sources": [
+        {
+          "title": "NEPRA decision: Fuel Charges Adjustment for the month of May 2026 for Ex-WAPDA DISCOs, with its notification",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-07-08",
+          "locator": "Notification, paragraphs 2 and 4(a)-(d) (page 11 of 11); covering letter No. NEPRA/R/DG(Tariff)/TRF-100/MFPA/11323-41",
+          "role": "The rule (paragraph 4): applicable to all consumer categories except lifeline, EV charging stations and pre-paid consumers; reflected in the billing month of July 2026; shown separately on the basis of units billed in May 2026.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/TRF-100%20MFPA%20FCA%20FOR%20MONTH%20OF%20MAY%202026%20FOR%20EX-WDISCOS%20MAY%202026%2008-07-2026%2011323-41.PDF"
+        },
+        {
+          "title": "NEPRA notification S.R.O. 1754(I)/2026: Fuel Charges Adjustment for August 2026 (XWDISCOs)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-10-07",
+          "locator": "Notification, paragraph 4(a)-(d)",
+          "role": "The same rule in NEPRA's own copy: the FCA of a month is billed two months later, shown separately, on the units billed in that month; lifeline, EV charging stations and pre-paid consumers excluded.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/D-20276-94%20Decision%20FCA%20for%20XW-DISCOs%20August%202026%2007.10.2026.PDF"
+        }
+      ],
+      "rates": [
+        {
+          "from_month": "2026-07",
+          "until_month": "2026-07",
+          "reference_month": "2026-05",
+          "rate_pkr_per_kwh": 0.3364,
+          "notification": "S.R.O. 1090(I)/2026, 8 July 2026",
+          "note": "Actual fuel charges component Rs 8.7679/kWh against the reference Rs 8.4315/kWh. S.R.O. 1090(I)/2026: the typed covering letter and the handwritten number on the notification page both read 1090 in NEPRA's own copy (press reports of 1690(I)/2026 are a misreading). Bills of July 2026 issued before 8 July 2026 may carry it in the following month instead (paragraph 4(d)).",
+          "sources": [
+            {
+              "title": "NEPRA notification S.R.O. 1090(I)/2026: Fuel Charges Adjustment for May 2026 (XWDISCOs), with the Authority's decision",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-07-08",
+              "locator": "Covering letter paragraph 1; notification (page 11 of 11), paragraphs 2 and 4(a)-(d)",
+              "role": "Rs 0.3364/kWh for May 2026; reflected in the billing month of July 2026, shown separately on the basis of units billed in May 2026; not for lifeline, EV charging stations or pre-paid consumers.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/TRF-100%20MFPA%20FCA%20FOR%20MONTH%20OF%20MAY%202026%20FOR%20EX-WDISCOS%20MAY%202026%2008-07-2026%2011323-41.PDF"
+            }
+          ]
+        },
+        {
+          "from_month": "2026-08",
+          "until_month": "2026-08",
+          "reference_month": "2026-06",
+          "rate_pkr_per_kwh": 0.7503,
+          "notification": "S.R.O. 1336(I)/2026, 7 August 2026",
+          "note": "Actual fuel charges component Rs 8.4641/kWh against the reference Rs 7.7138/kWh. Read from NEPRA's own scanned notification (the rate, the billing month and the S.R.O. number are legible; the OCR text layer agrees).",
+          "sources": [
+            {
+              "title": "NEPRA notification S.R.O. 1336(I)/2026: Fuel Charges Adjustment for June 2026 (XWDISCOs), with the Authority's decision",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-08-07",
+              "locator": "Notification (page 13 of 13), paragraphs 2 and 4(a)-(d)",
+              "role": "Rs 0.7503/kWh for June 2026; reflected in the billing month of August 2026, shown separately on the basis of units billed in June 2026; not for lifeline, EV charging stations or pre-paid consumers.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/TRF-100%20XWDISCOS%20FCA%20JUN%202026%2007-08-2026%2017536-54.pdf"
+            }
+          ]
+        },
+        {
+          "from_month": "2026-09",
+          "until_month": "2026-09",
+          "reference_month": "2026-07",
+          "rate_pkr_per_kwh": 2.0581,
+          "notification": "S.R.O. 1499(I)/2026, 4 September 2026",
+          "note": "Actual fuel charges component Rs 9.1511/kWh against the reference Rs 7.0929/kWh. Read from NEPRA's own scanned notification (legible; the OCR text layer agrees).",
+          "sources": [
+            {
+              "title": "NEPRA notification S.R.O. 1499(I)/2026: Fuel Charges Adjustment for July 2026 (XWDISCOs), with the Authority's decision",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-09-04",
+              "locator": "Notification (page 14 of 14), paragraphs 2 and 4(a)-(d)",
+              "role": "Rs 2.0581/kWh for July 2026; reflected in the billing month of September 2026, shown separately on the basis of units billed in July 2026; not for lifeline, EV charging stations or pre-paid consumers.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/TRF-100%20MFPA%20FOR%20THE%20MONTH%20OF%20JULY%202026%20EX-WAPDA%20DISCOS%2004-09-2026%2018342-60.PDF"
+            }
+          ]
+        },
+        {
+          "from_month": "2026-10",
+          "until_month": "2026-10",
+          "reference_month": "2026-08",
+          "rate_pkr_per_kwh": 1.1086,
+          "notification": "S.R.O. 1754(I)/2026, 7 October 2026",
+          "note": "Actual fuel charges component Rs 8.2084/kWh against the reference Rs 7.0998/kWh. Read from NEPRA's own scanned notification (legible; the OCR text layer agrees). Bills of October 2026 issued before 7 October 2026 may carry it in the following month instead (paragraph 4(d)); such a bill shows a difference, which is reported and never hidden.",
+          "sources": [
+            {
+              "title": "NEPRA notification S.R.O. 1754(I)/2026: Fuel Charges Adjustment for August 2026 (XWDISCOs), with the Authority's decision",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-10-07",
+              "locator": "Notification (page 15 of 15), paragraphs 2 and 4(a)-(d); covering letter page 1",
+              "role": "Rs 1.1086/kWh for August 2026; reflected in the billing month of October 2026, shown separately on the basis of units billed in August 2026; not for lifeline, EV charging stations or pre-paid consumers.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/D-20276-94%20Decision%20FCA%20for%20XW-DISCOs%20August%202026%2007.10.2026.PDF"
+            }
+          ]
+        },
+        {
+          "from_month": "2026-11",
+          "until_month": "2026-11",
+          "reference_month": "2026-09",
+          "rate_pkr_per_kwh": 2.3673,
+          "notification": "S.R.O. 2094(I)/2026, 6 November 2026",
+          "note": "Actual fuel charges component Rs 9.8268/kWh against the reference Rs 7.4596/kWh. Applicability and billing period confirmed in NEPRA's own copy: paragraph 4(c) reflects it in the billing month of November 2026 and 4(d) charges it on the units billed in September 2026; bills of November 2026 issued before 6 November 2026 may carry it in the following month instead. The S.R.O. number is typed in the covering letter (the handwritten number on the notification page is not legible). The decision carries a dissenting note of one Member; the notification is the Authority's.",
+          "sources": [
+            {
+              "title": "NEPRA notification S.R.O. 2094(I)/2026: Fuel Charges Adjustment for September 2026 (XWDISCOs), with the Authority's decision",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-11-06",
+              "locator": "Covering letter paragraph 1; notification (page 17 of 17), paragraphs 2 and 4(a)-(d)",
+              "role": "Rs 2.3673/kWh for September 2026; reflected in the billing month of November 2026, shown separately on the basis of units billed in September 2026; not for lifeline, EV charging stations or pre-paid consumers; applicable to incremental-package consumption.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/TRF-100%20XWDISCOs%20FCA%20Sept-2026%2006-11-2026%2021785-804.PDF"
+            }
+          ]
+        }
+      ],
+      "printed_field_note": "The FPA charge itself, as printed among the electricity charges (for example 'Fuel Price Adjustment'). It is not the printed 'Total FPA' block (fpa_pkr), which also contains the taxes charged on the FPA; the rate is never compared with that block.",
+      "explain": {
+        "purpose": "The fuel price adjustment itself, before the duty and sales tax on it: an adjustment for the actual cost of the fuel used to generate electricity in an earlier month. It is not the Total FPA printed on your bill.",
+        "verbal_formula": "Units billed in the reference month \u00d7 FPA rate for that month",
+        "details_title": "What does Rs {rate} per unit mean?",
+        "meaning": "Rs {rate} is the difference, per unit, between the fuel cost NEPRA assumed in the tariff and the actual fuel cost of {reference_month_name}. It is charged on the units you were billed in {reference_month_name}, not on this month's units.",
+        "who": "NEPRA (the National Electric Power Regulatory Authority) determines it every month for all ex-WAPDA distribution companies, including IESCO.",
+        "why": "Power stations burn gas, coal, oil and other fuels whose prices change. The tariff assumes a fuel cost; each month NEPRA compares it with the actual cost and passes the difference on, up or down.",
+        "period": "The adjustment for {reference_month_name} is added to bills two months later ({period}).",
+        "exclusions": "Not charged to lifeline consumers, electric-vehicle charging stations or prepaid consumers."
+      }
+    },
+    {
+      "id": "qta",
+      "name": "Quarterly Tariff Adjustment (QTA)",
+      "group": "adjustment",
+      "printed_field": "qta_pkr",
+      "method": "per_kwh_billed_units",
+      "rule_status": "verified",
+      "what": "A quarterly adjustment NEPRA determines for the difference between the distribution companies' allowed and actual costs.",
+      "base_text": "A uniform rate per unit on the units billed in each of the notified billing months.",
+      "exempt_consumer_statuses": [
+        "lifeline"
+      ],
+      "exemptions_text": "Not applicable to lifeline consumers, units billed under the incremental consumption package, and pre-paid consumers.",
+      "placement_note": "IESCO's current bill layout has no separate QTA line; where the amount is included is not printed on the bill.",
+      "status_note": "Recalculated for the billing months covered by a recorded NEPRA notification.",
+      "sources": [
+        {
+          "title": "S.R.O. 953(I)/2026: NEPRA notification of the periodic (quarterly) adjustment for the 1st quarter of CY 2026, XWDISCOs",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-06-08",
+          "locator": "Paragraph 2",
+          "role": "The rule and rate: a negative adjustment at a uniform rate of Rs 1.9857/kWh in June, July and August 2026, to all consumer categories except lifeline consumers, units billed for the incremental consumption package and prepaid consumers.",
+          "url": "https://ke.com.pk/wp-content/uploads/2026/06/SRO-953I2026-Notification-regarding-1st-Quarter-CY-2026-XW-DISCOs-08.06.2026.pdf"
+        },
+        {
+          "title": "S.R.O. 1501(I)/2026: NEPRA notification of the periodic adjustment for the 2nd quarter of CY 2026, XWDISCOs",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-09-07",
+          "locator": "Paragraph 2",
+          "role": "The same rule for the next quarter: Rs 0.5194/kWh in September, October and November 2026, with the same exclusions.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/09%20Sep/SRO%201501(I)-2026%20Dated%2007-09-2026.pdf"
+        }
+      ],
+      "rates": [
+        {
+          "from_month": "2026-06",
+          "until_month": "2026-08",
+          "rate_pkr_per_kwh": -1.9857,
+          "notification": "S.R.O. 953(I)/2026, 8 June 2026",
+          "note": "NEPRA's own copy (text layer legible): an overall negative adjustment of Rs 67,173 million for the 1st quarter of CY 2026, passed on in June, July and August 2026. Bills of the period issued before 8 June 2026 may apply it in the following month (paragraph 4).",
+          "sources": [
+            {
+              "title": "S.R.O. 953(I)/2026: NEPRA notification of the periodic (quarterly) adjustment for the 1st quarter of CY 2026, XWDISCOs",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-06-08",
+              "locator": "Notification, paragraphs 1, 2 and 4 (page 1 of 9)",
+              "role": "Rs (1.9857)/kWh for June, July and August 2026, all consumer categories except lifeline consumers, units billed under the incremental consumption package and prepaid consumers.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/06%20June/SRO%20953(I)2026%20-%20Notification%20regarding%201st%20Quarter%20CY%202026%20XW-DISCOs%2008.06.2026.PDF"
+            }
+          ]
+        },
+        {
+          "from_month": "2026-09",
+          "until_month": "2026-11",
+          "rate_pkr_per_kwh": 0.5194,
+          "notification": "S.R.O. 1501(I)/2026, 7 September 2026",
+          "note": "Periodic adjustment for the 2nd quarter (April-June) of CY 2026: an overall positive adjustment of Rs 12,669 million. Read from NEPRA's own scanned notification (the rate and the months are legible; the handwritten S.R.O. number reads 1501, matching NEPRA's file name).",
+          "sources": [
+            {
+              "title": "S.R.O. 1501(I)/2026: NEPRA notification of the decision on the XWDISCOs' periodic adjustment for the 2nd quarter of CY 2026",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-09-07",
+              "locator": "Notification, paragraphs 1, 2 and 4 (page 1 of 14)",
+              "role": "A positive adjustment billed in September to November 2026 at a uniform rate of Rs 0.5194/kWh, to all consumer categories except lifeline consumers, units billed for the incremental consumption package and prepaid consumers.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/09%20Sep/SRO%201501(I)-2026%20Dated%2007-09-2026.pdf"
+            }
+          ]
+        }
+      ],
+      "explain": {
+        "purpose": "A quarterly correction for the difference between the distribution companies' allowed and actual costs.",
+        "verbal_formula": "Units billed this month \u00d7 quarterly adjustment rate",
+        "details_title": "What does Rs {rate} per unit mean?",
+        "meaning": "Rs {rate} per unit is the Quarterly Tariff Adjustment (QTA). A negative rate is relief that lowers your bill; a positive rate adds to it.",
+        "who": "NEPRA reviews the costs of all ex-WAPDA distribution companies every quarter and notifies one uniform rate.",
+        "why": "Some costs, such as power-plant capacity payments, transmission charges and losses, are only known after the quarter. The QTA settles the difference between what was assumed and what was actually allowed.",
+        "period": "This rate applies to {period}.",
+        "exclusions": "Not charged to lifeline consumers, prepaid consumers or units billed under the incremental consumption package."
+      }
+    },
+    {
+      "id": "fc_surcharge",
+      "name": "F.C. surcharge (Financing Cost surcharge, including the PHL debt servicing surcharge)",
+      "group": "adjustment",
+      "printed_field": "fc_surcharge_pkr",
+      "method": "per_kwh_billed_units",
+      "rule_status": "not_recorded",
+      "what": "A per-unit surcharge charged under section 31(8) of the NEPRA Act to service the power sector's debt (Power Holding Limited loans). It began as the Financing Cost surcharge of Rs 0.43/kWh (2018) and was enhanced in 2023 to cover the PHL mark-up; NEPRA's decision prescribes it as one separate head on the bill.",
+      "base_text": "A rate per unit on the billed units, by consumer category.",
+      "status_note": "Not recalculated. NEPRA's decision of 30 March 2023 sets the rates by consumer category from November 2023 (lifeline nil, protected Rs 0.43/kWh, un-protected Rs 3.23/kWh), but no official document read by SmartBijli confirms that this schedule is still in force for 2026 bills, and the Federal Government's gazette notification (S.R.O. 407(I)/2023, as cited by IESCO) has not been read. The schedule is used only for conditional amounts.",
+      "rates": [],
+      "sources": [],
+      "evidence": [
+        {
+          "title": "NEPRA decision of 30 March 2023 on the Federal Government motion under section 31 (surcharge to cover Government obligations), XWDISCOs and K-Electric",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2023-03-30",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2023/TRF-100%20XWDISCOS%20&%20K-ELECTRIC%20RECOMENDATION%20OF%20CONSUMER-END-TARIFF%2030-03-2023%207542-61.PDF",
+          "locator": "Paragraphs 11, 26 and 27 and the table 'Enhancement of Surcharge to cover Government Obligations' (pages 4 and 7-8 of 8)",
+          "kind": "official_decision",
+          "role": "From 1 November 2023 onwards: residential lifeline nil; protected (0-200) Rs 0.43/kWh; non-protected 0-200, 201-300 and >300 & ToU Rs 3.23/kWh; 'shall be shown as a separate head in the consumers' bills'."
+        },
+        {
+          "title": "NEPRA decision of 6 March 2023 on the Federal Government motion (additional surcharge for PHL mark-up), XWDISCOs and K-Electric",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2023-03-06",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2023/TRF-100%20XWDISCOS%20&%20KE%20REVIEW%20FILED%20BY%20FEDERAL%20GOVT.%2006-03-2023%204258-76.PDF",
+          "locator": "Paragraphs 5-7 and the table 'Additional Surcharge for PHL Markup for XWDISCOs' (pages 2-6 of 7)",
+          "kind": "official_decision",
+          "role": "The existing Financing Cost (FC) surcharge of Rs 0.43/kWh (S.R.O.s 374-383(I)/2018) is part of the totals: the enhanced amounts are the whole surcharge, not an addition to it."
+        },
+        {
+          "title": "NEPRA Consumer Complaints decision of 26 September 2024, Complaint No. IESCO-NHQ-40415-07-24",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2024-09-26",
+          "url": "https://nepra.org.pk/consumer%20affairs/cad/Authority%20Decisions/IESCO/2024/TCD-07%20%20IESCO%2026-09-2024%204283.PDF",
+          "locator": "Paragraph 4(iv) (IESCO's submission) and paragraph 10",
+          "kind": "official_record_of_submission",
+          "role": "IESCO states that the financing cost surcharge is charged under S.R.O. No. 407 dated 31 March 2023 issued by the Power Division; paragraph 10 cites section 31(8). The S.R.O. itself has not been read."
+        },
+        {
+          "title": "NEPRA decision of 12 January 2026 on the Federal Government motion on the consumer-end tariff for CY 2026",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-01-12",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2026/Decision%20of%20the%20Authority%20Motion%20of%20Federal%20Govt.%201004-23%20dated%2012.01.2026.PDF",
+          "locator": "Page 10 (stakeholder comments)",
+          "kind": "official_record_of_submission",
+          "role": "A commentator states that consumers pay a 'DSS of Rs 3.23/kWh'. A record of a submission, not a ruling on the rate or its applicability."
+        },
+        {
+          "title": "NEPRA decision of 11 February 2026 (enclosed with S.R.O. 279(I)/2026)",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-02-11",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279%281%292026%20dated%2012-02-2026.pdf",
+          "locator": "Paragraph 17, pages 6-8 of 51 (stakeholder submissions)",
+          "kind": "official_record_of_submission",
+          "role": "Stakeholders refer to the financing cost surcharge and the PHL surcharge as charges now on bills. No rate or applicability is ruled on."
+        },
+        {
+          "title": "NEPRA decision of 1 July 2025 on the Federal Government motion on the consumer-end tariff for FY 2025-26",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2025-07-01",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2025/TRF-100%20MOTION%20BY%20FG%20UNDER%20SECTION%207%20AND%2031(7)%20OF%20NEPRA%2001-07-2025%209641-61.PDF",
+          "locator": "Page 9 of the enclosure (Ministry's response to comments)",
+          "kind": "official_record_of_submission",
+          "role": "The Ministry states that no proposal to increase the surcharges is under consideration. It does not restate the rates."
+        },
+        {
+          "kind": "press_report",
+          "publisher": "Profit (Pakistan Today)",
+          "document_date": "2026-01-15",
+          "url": "https://profit.pakistantoday.com.pk/2026/01/15/rs3-23-per-unit-electricity-debt-surcharge-to-remain-for-up-to-six-years/",
+          "note": "Reports that the Rs 3.23/unit surcharge continues with the 2026 tariff."
+        }
+      ],
+      "candidate": {
+        "verified": false,
+        "basis": "official_schedule_not_confirmed_for_period",
+        "schedule_from_month": "2023-11",
+        "rates_by_status_pkr_per_kwh": {
+          "lifeline": 0,
+          "protected": 0.43,
+          "unprotected": 3.23
+        },
+        "conditions": [
+          "The rates come from NEPRA's decision of 30 March 2023 (in force from November 2023). No official document read by SmartBijli confirms that this schedule still applies to 2026 bills.",
+          "The Federal Government's gazette notification of the surcharge (S.R.O. 407(I)/2023, as cited by IESCO) has not been read."
+        ]
+      },
+      "explain": {
+        "purpose": "A per-unit surcharge collected for the government to service the power sector's debt.",
+        "verbal_formula": "Units billed \u00d7 financing-cost surcharge per unit",
+        "details_title": "What does Rs {rate} per unit mean?",
+        "meaning": "Rs {rate} per unit is the surcharge for your consumer category in NEPRA's surcharge schedule: lifeline consumers pay nothing, protected consumers Rs 0.43 and un-protected consumers Rs 3.23 per unit.",
+        "who": "The Federal Government imposes it under section 31(8) of the NEPRA Act; NEPRA allowed the present schedule in its decision of 30 March 2023.",
+        "why": "It began in 2018 as the Financing Cost surcharge (Rs 0.43) and was raised in 2023 to also pay the mark-up on Power Holding Limited loans (circular debt). It is separate from the price of electricity itself.",
+        "period": "The schedule has applied since November 2023.",
+        "exclusions": "Lifeline consumers are not charged; protected consumers pay the lower rate."
+      }
+    },
+    {
+      "id": "admc",
+      "name": "ADMC",
+      "group": "adjustment",
+      "printed_field": "admc_pkr",
+      "method": "fixed_amount",
+      "rule_status": "not_recorded",
+      "what": "An additional charge some bills print under this name.",
+      "base_text": "Not recorded.",
+      "status_note": "The rule for this charge has not been recorded, so a printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "An additional charge some bills print under this name.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is ADMC?",
+        "meaning": "An additional charge some bills print under this name."
+      }
+    },
+    {
+      "id": "gst",
+      "name": "General Sales Tax (GST)",
+      "group": "tax",
+      "printed_field": "gst_pkr",
+      "method": "sales_tax_on_value_of_supply",
+      "scope": "charges_other_than_fpa",
+      "rule_status": "verified",
+      "what": "Federal sales tax charged on the electricity supplied.",
+      "base_text": "18% of the value of supply: the total amount billed for electricity, including charges, rents and all local, provincial and federal duties and taxes, but excluding the late payment surcharge, the sales tax itself and any government subsidy.",
+      "base_interpretation": "On an IESCO bill the FPA has its own sales tax line (GST on FPA), so this line is worked out on everything else: the printed electricity charges without the FPA charge, less any printed subsidy, plus the printed electricity duty. The value of supply is the amount billed, so the printed amounts are used as billed; whether those charges are themselves right is checked in their own lines.",
+      "base_items_not_recorded": [
+        "tv_fee_pkr",
+        "nj_surcharge_pkr",
+        "income_tax_pkr",
+        "extra_tax_pkr",
+        "further_tax_pkr",
+        "sales_tax_pkr"
+      ],
+      "base_items_note": "When any of these is printed with an amount, it is not established whether IESCO counts it in the value of supply (some are inside the printed electricity total, some are not), so the tax is not recalculated. Meter and service rents are inside the printed electricity charges and so already in the value of supply.",
+      "status_note": "Recalculated when the bill prints its electricity charges, the FPA charge where it is inside them, and its electricity duty (or a blank duty line).",
+      "sources": [
+        {
+          "title": "The Sales Tax Act, 1990, as amended up to 30th June, 2026 (FBR consolidated text)",
+          "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+          "document_date": "2026-06-30",
+          "locator": "Section 3(1), page 28",
+          "role": "Sales tax is charged at the rate of eighteen per cent of the value of taxable supplies (\"eighteen\" substituted for \"seventeen\" by the Finance (Supplementary) Act, 2023).",
+          "url": "https://download1.fbr.gov.pk/Docs/20267171373418951SalesTaxAct1990updatedupto30.06.2026.pdf"
+        },
+        {
+          "title": "The Sales Tax Act, 1990, as amended up to 30th June, 2026 (FBR consolidated text)",
+          "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+          "document_date": "2026-06-30",
+          "locator": "Section 2(46)(i) and its Explanation, pages 25-26",
+          "role": "\"in case of supply of electric power and gas by a distribution company, the total amount billed including price of electricity and natural gas, as the case may be, charges, rents, commissions and all duties and taxes local, provincial and federal but excluding the amount of late payment surcharge and the amount of sales tax\". Explanation: \"the value of supply does not include the amount of subsidy provided by the federal government or provincial governments to the electricity ... consumers\".",
+          "url": "https://download1.fbr.gov.pk/Docs/20267171373418951SalesTaxAct1990updatedupto30.06.2026.pdf"
+        },
+        {
+          "title": "The Sales Tax Act, 1990, as amended up to 30th June, 2025 (FBR consolidated text)",
+          "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+          "document_date": "2025-06-30",
+          "locator": "Sections 2(46)(i) and 3(1)",
+          "role": "The same rate and value of supply in force for the 2025-26 fiscal year.",
+          "url": "https://download1.fbr.gov.pk/Docs/202586148252375SalesTaxActupdatedupto2025-26.pdf"
+        }
+      ],
+      "rates": [
+        {
+          "from_month": "2025-07",
+          "until_month": null,
+          "rate_percent": 18,
+          "notification": "Sales Tax Act, 1990, section 3(1)",
+          "note": "Recorded from the consolidated texts amended up to 30 June 2025 and 30 June 2026; bills before July 2025 are not covered by this record.",
+          "sources": [
+            {
+              "title": "The Sales Tax Act, 1990, as amended up to 30th June, 2026 (FBR consolidated text)",
+              "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+              "document_date": "2026-06-30",
+              "locator": "Section 3(1), page 28",
+              "role": "Eighteen per cent.",
+              "url": "https://download1.fbr.gov.pk/Docs/20267171373418951SalesTaxAct1990updatedupto30.06.2026.pdf"
+            }
+          ]
+        }
+      ],
+      "not_covered": "Further tax (section 3(1A), 4% on supplies to persons not registered or not active taxpayers) and the retailers' tax (section 3(9)) are separate lines; whether IESCO charges them to a domestic consumer is not recorded, so they are kept as printed.",
+      "explain": {
+        "purpose": "Federal sales tax on the electricity supplied to you.",
+        "verbal_formula": "18% \u00d7 (electricity charges as billed + electricity duty)",
+        "details_title": "How is the sales tax worked out?",
+        "meaning": "General Sales Tax is 18% of the 'value of supply': the electricity charges as billed, including duties, but not the late payment surcharge, the tax itself or any government subsidy.",
+        "who": "Parliament sets it in the Sales Tax Act, 1990; the Federal Board of Revenue (FBR) administers it and IESCO collects it.",
+        "why": "Electricity is a taxable supply, like most goods and services.",
+        "exclusions": "The tax on the fuel price adjustment is shown separately as GST on FPA."
+      }
+    },
+    {
+      "id": "electricity_duty",
+      "name": "Electricity Duty",
+      "group": "tax",
+      "printed_field": "electricity_duty_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "A duty on electricity that was collected through bills on behalf of the government.",
+      "base_text": "A percentage of the electricity charges.",
+      "status_note": "Not recalculated: no official notification of the electricity duty rate or base for IESCO's areas (Islamabad Capital Territory and the Punjab districts) has been recorded. Press reports say the duty stopped being collected through bills from July 2025 and that Punjab exempted domestic consumers, but the October 2026 benchmark bill still prints it, so a printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "evidence": [
+        {
+          "kind": "press_report",
+          "publisher": "Profit (Pakistan Today)",
+          "document_date": "2025-07-01",
+          "url": "https://profit.pakistantoday.com.pk/2025/07/01/govt-abolishes-electricity-duty-on-bills-offers-relief-to-consumers"
+        },
+        {
+          "title": "NEPRA Consumer Service Manual (CSM), revised 2025",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2025-11-26",
+          "url": "https://nepra.org.pk/Legislation/7-Manuals/2025/CONSUMER%20SERVICE%20MANUAL%20(CSM)%20REVISED%202025.pdf",
+          "locator": "Chapter 6, bill particulars table (PDF page 49)",
+          "kind": "official_definition",
+          "role": "Defines ED on the bill as \"Electricity Duty levied by the Provincial Government\"; no rate."
+        }
+      ],
+      "observed_on_benchmarks": "On the October 2026 benchmark the printed E.D. (Rs 53.86) equals 1.5% of the cost of electricity plus the quarterly adjustment, and E.D. on FPA (Rs 3.21) equals 1.5% of the FPA. This is an arithmetic observation from one bill, not a recorded rule, and is never used to recalculate.",
+      "explain": {
+        "purpose": "A provincial duty on electricity, collected through the bill.",
+        "verbal_formula": "Duty rate \u00d7 electricity charges it applies to",
+        "details_title": "What is electricity duty?",
+        "meaning": "Electricity duty is levied by the provincial government (and in Islamabad by the federal capital administration). SmartBijli has not found the official rate and base for IESCO's areas.",
+        "who": "The provincial government, under its finance laws.",
+        "why": "It is a provincial levy on electricity use, collected by the distribution company."
+      },
+      "candidate": {
+        "verified": false,
+        "basis": "observed_on_benchmark_bills",
+        "rate_percent": 1.5,
+        "base_electricity": "energy charges at the government applicable rate + quarterly tariff adjustment",
+        "base_fpa": "FPA charge",
+        "conditions": [
+          "No official notification of the electricity duty rate and base for IESCO's areas has been recorded.",
+          "1.5% is only what two IESCO bills (July and October 2026) arithmetically fit; it is never used as a verified amount."
+        ]
+      }
+    },
+    {
+      "id": "income_tax",
+      "name": "Income Tax (withholding)",
+      "group": "tax",
+      "printed_field": "income_tax_pkr",
+      "method": "domestic_withholding_threshold",
+      "rule_status": "verified",
+      "what": "Advance income tax collected on larger domestic electricity bills.",
+      "base_text": "For a domestic consumer: nothing when the monthly bill is less than Rs 25,000; 7.5% when it is Rs 25,000 or more, unless the consumer is on the Active Taxpayers' List. The bill amount is the gross bill, inclusive of sales tax and all incidental charges.",
+      "status_note": "SmartBijli confirms only the zero case: a bill whose printed amount (current bill plus any Total FPA printed after it) is below Rs 25,000. At Rs 25,000 or more the tax depends on the consumer's Active Taxpayers' List status, which the bill does not show, so a printed amount is kept as printed.",
+      "sources": [
+        {
+          "title": "Income Tax Ordinance, 2001, amended up to 30th June, 2026 (FBR Income Tax Manual Part I)",
+          "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+          "document_date": "2026-06-30",
+          "locator": "Section 235(1), (2) and Explanation",
+          "role": "Advance tax is collected at the rates in Division IV of Part IV of the First Schedule on the electricity bill of a commercial, industrial or domestic consumer; not for a domestic consumer on the Active Taxpayers' List. The bill means the bill \"inclusive of sales tax and all incidental charges\".",
+          "url": "https://download1.fbr.gov.pk/Docs/2026724177725705IncomeTaxOrdinanace2001.pdf"
+        },
+        {
+          "title": "Income Tax Ordinance, 2001, amended up to 30th June, 2026 (FBR Income Tax Manual Part I)",
+          "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+          "document_date": "2026-06-30",
+          "locator": "First Schedule, Part IV, Division IV (Electricity Consumption), paragraph (2), page 554",
+          "role": "\"The rate of tax to be collected on domestic electricity consumption shall be-- (i) zero percent the amount of monthly bill is less than Rs.25,000; and (ii) 7.5% if the amount of monthly bill is Rs. 25,000 or more\".",
+          "url": "https://download1.fbr.gov.pk/Docs/2026724177725705IncomeTaxOrdinanace2001.pdf"
+        }
+      ],
+      "rates": [
+        {
+          "from_month": "2025-07",
+          "until_month": null,
+          "rate_percent": 7.5,
+          "threshold_pkr": 25000,
+          "notification": "Income Tax Ordinance, 2001, section 235 and First Schedule Part IV Division IV",
+          "note": "Recorded from the consolidated text amended up to 30 June 2026.",
+          "sources": [
+            {
+              "title": "Income Tax Ordinance, 2001, amended up to 30th June, 2026 (FBR Income Tax Manual Part I)",
+              "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+              "document_date": "2026-06-30",
+              "locator": "First Schedule, Part IV, Division IV, paragraph (2), page 554",
+              "role": "0% below Rs 25,000; 7.5% at Rs 25,000 or more.",
+              "url": "https://download1.fbr.gov.pk/Docs/2026724177725705IncomeTaxOrdinanace2001.pdf"
+            }
+          ]
+        }
+      ],
+      "explain": {
+        "purpose": "Advance income tax collected on larger electricity bills.",
+        "verbal_formula": "Nothing below Rs 25,000 a month; 7.5% at Rs 25,000 or more (unless you are on the Active Taxpayers' List)",
+        "details_title": "When is income tax charged?",
+        "meaning": "For domestic consumers, advance income tax applies only when the monthly bill is Rs 25,000 or more, at 7.5%, and not to people on FBR's Active Taxpayers' List.",
+        "who": "Income Tax Ordinance, 2001, section 235 (FBR).",
+        "why": "It is an advance tax, adjustable against your income tax."
+      }
+    },
+    {
+      "id": "ptv_fee",
+      "name": "PTV fee",
+      "group": "tax",
+      "printed_field": "tv_fee_pkr",
+      "method": "fixed_amount",
+      "rule_status": "not_recorded",
+      "what": "A television licence fee that used to be collected through electricity bills.",
+      "base_text": "A fixed amount per bill.",
+      "status_note": "Press reports say the Rs 35 PTV fee was removed from electricity bills from July 2025; no official notice has been recorded, so a printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "evidence": [
+        {
+          "kind": "press_report",
+          "publisher": "ProPakistani",
+          "document_date": "2025-06-29",
+          "url": "https://propakistani.pk/2025/06/29/govt-removes-ptv-fee-from-electricity-bills/"
+        }
+      ],
+      "explain": {
+        "purpose": "The Pakistan Television licence fee that used to be collected through electricity bills.",
+        "verbal_formula": "A fixed amount per bill",
+        "details_title": "What is the PTV fee?",
+        "meaning": "A fixed television licence fee. Press reports say it was removed from electricity bills from July 2025; SmartBijli has not found the official notice."
+      }
+    },
+    {
+      "id": "sales_tax",
+      "name": "Sales Tax",
+      "group": "tax",
+      "printed_field": "sales_tax_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "A sales tax printed as its own line, separate from GST. Not merged with GST: which levy it is has not been recorded.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "A sales tax printed as its own line, separate from GST. Not merged with GST: which levy it is has not been recorded.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is Sales Tax?",
+        "meaning": "A sales tax printed as its own line, separate from GST. Not merged with GST: which levy it is has not been recorded."
+      }
+    },
+    {
+      "id": "extra_tax",
+      "name": "Extra Tax",
+      "group": "tax",
+      "printed_field": "extra_tax_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "An additional sales tax charged on some consumers.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "An additional sales tax charged on some consumers.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is Extra Tax?",
+        "meaning": "An additional sales tax charged on some consumers."
+      }
+    },
+    {
+      "id": "further_tax",
+      "name": "Further Tax",
+      "group": "tax",
+      "printed_field": "further_tax_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "A further sales tax charged on some consumers.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "A further sales tax charged on some consumers.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is Further Tax?",
+        "meaning": "A further sales tax charged on some consumers."
+      }
+    },
+    {
+      "id": "nj_surcharge",
+      "name": "Neelum-Jhelum Surcharge",
+      "group": "tax",
+      "printed_field": "nj_surcharge_pkr",
+      "method": "per_kwh_billed_units",
+      "rule_status": "not_recorded",
+      "what": "A per-unit surcharge printed among the government charges.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "The Neelum-Jhelum surcharge, introduced to fund that hydropower project.",
+        "verbal_formula": "Units billed \u00d7 surcharge per unit",
+        "details_title": "What is the Neelum-Jhelum surcharge?",
+        "meaning": "A per-unit surcharge introduced by the Federal Government in 2008 for the Neelum-Jhelum hydropower project. SmartBijli has not confirmed that it still applies."
+      }
+    },
+    {
+      "id": "gst_on_fpa",
+      "name": "GST on FPA",
+      "group": "tax",
+      "printed_field": "gst_on_fpa_pkr",
+      "method": "sales_tax_on_value_of_supply",
+      "scope": "fpa",
+      "rule_status": "verified",
+      "what": "Sales tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block, not ordinary GST.",
+      "base_text": "18% of the value of supply of the FPA: the FPA charge as billed plus the duties printed on it (electricity duty on FPA), excluding the sales tax itself.",
+      "base_items_not_recorded": [
+        "income_tax_on_fpa_pkr",
+        "extra_tax_on_fpa_pkr",
+        "further_tax_on_fpa_pkr",
+        "sales_tax_on_fpa_pkr"
+      ],
+      "base_items_note": "When any of these is printed with an amount, whether it is in the value of supply is not established, so the tax is not recalculated.",
+      "status_note": "Recalculated when the bill prints the FPA charge and its electricity duty (or a blank duty line).",
+      "sources": [
+        {
+          "title": "The Sales Tax Act, 1990, as amended up to 30th June, 2026 (FBR consolidated text)",
+          "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+          "document_date": "2026-06-30",
+          "locator": "Sections 2(46)(i) and 3(1), pages 25-28",
+          "role": "Eighteen per cent of the total amount billed, including all duties and taxes but excluding the late payment surcharge and the sales tax itself.",
+          "url": "https://download1.fbr.gov.pk/Docs/20267171373418951SalesTaxAct1990updatedupto30.06.2026.pdf"
+        }
+      ],
+      "rates": [
+        {
+          "from_month": "2025-07",
+          "until_month": null,
+          "rate_percent": 18,
+          "notification": "Sales Tax Act, 1990, section 3(1)",
+          "sources": [
+            {
+              "title": "The Sales Tax Act, 1990, as amended up to 30th June, 2026 (FBR consolidated text)",
+              "publisher": "Federal Board of Revenue (FBR), Government of Pakistan",
+              "document_date": "2026-06-30",
+              "locator": "Section 3(1), page 28",
+              "role": "Eighteen per cent.",
+              "url": "https://download1.fbr.gov.pk/Docs/20267171373418951SalesTaxAct1990updatedupto30.06.2026.pdf"
+            }
+          ]
+        }
+      ],
+      "explain": {
+        "purpose": "Sales tax on the fuel price adjustment.",
+        "verbal_formula": "18% \u00d7 (FPA + electricity duty on FPA)",
+        "details_title": "How is the sales tax on FPA worked out?",
+        "meaning": "The fuel price adjustment is part of the price of electricity, so sales tax applies to it as well, at the same 18%.",
+        "who": "Sales Tax Act, 1990 (FBR).",
+        "why": "The FPA is billed separately, so its tax is shown separately."
+      }
+    },
+    {
+      "id": "electricity_duty_on_fpa",
+      "name": "Electricity Duty on FPA",
+      "group": "tax",
+      "printed_field": "electricity_duty_on_fpa_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "Electricity duty charged on the Fuel Price Adjustment. Part of the printed Total FPA block.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "Electricity duty on the fuel price adjustment.",
+        "verbal_formula": "Duty rate \u00d7 FPA",
+        "details_title": "What is electricity duty on FPA?",
+        "meaning": "The same provincial duty, applied to the fuel price adjustment. SmartBijli has not found the official rate.",
+        "who": "The provincial government."
+      }
+    },
+    {
+      "id": "income_tax_on_fpa",
+      "name": "Income Tax on FPA",
+      "group": "tax",
+      "printed_field": "income_tax_on_fpa_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "Income tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "Income tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is Income Tax on FPA?",
+        "meaning": "Income tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block."
+      }
+    },
+    {
+      "id": "extra_tax_on_fpa",
+      "name": "Extra Tax on FPA",
+      "group": "tax",
+      "printed_field": "extra_tax_on_fpa_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "Extra tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "Extra tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is Extra Tax on FPA?",
+        "meaning": "Extra tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block."
+      }
+    },
+    {
+      "id": "further_tax_on_fpa",
+      "name": "Further Tax on FPA",
+      "group": "tax",
+      "printed_field": "further_tax_on_fpa_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "Further tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "Further tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is Further Tax on FPA?",
+        "meaning": "Further tax charged on the Fuel Price Adjustment. Part of the printed Total FPA block."
+      }
+    },
+    {
+      "id": "sales_tax_on_fpa",
+      "name": "Sales Tax on FPA",
+      "group": "tax",
+      "printed_field": "sales_tax_on_fpa_pkr",
+      "method": "percent_of_base",
+      "rule_status": "not_recorded",
+      "what": "A sales tax on the Fuel Price Adjustment printed separately from GST on FPA. Part of the printed Total FPA block.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "A sales tax on the Fuel Price Adjustment printed separately from GST on FPA. Part of the printed Total FPA block.",
+        "verbal_formula": "As printed on your bill",
+        "details_title": "What is Sales Tax on FPA?",
+        "meaning": "A sales tax on the Fuel Price Adjustment printed separately from GST on FPA. Part of the printed Total FPA block."
+      }
+    },
+    {
+      "id": "meter_rent",
+      "name": "Meter Rent",
+      "group": "adjustment",
+      "printed_field": "meter_rent_pkr",
+      "method": "fixed_amount",
+      "rule_status": "not_recorded",
+      "what": "A monthly rent for the meter, printed among the IESCO charges.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "A monthly rent for the meter, when the company supplied it.",
+        "verbal_formula": "A fixed monthly amount",
+        "details_title": "What is meter rent?",
+        "meaning": "NEPRA's Consumer Service Manual says no meter rent is charged when you paid for the meter yourself. SmartBijli has not found the rate."
+      }
+    },
+    {
+      "id": "service_rent",
+      "name": "Service Rent",
+      "group": "adjustment",
+      "printed_field": "service_rent_pkr",
+      "method": "fixed_amount",
+      "rule_status": "not_recorded",
+      "what": "A monthly rent for the service connection, printed among the IESCO charges.",
+      "base_text": "How it is worked out has not been recorded.",
+      "status_note": "Not recalculated: its rate, base and applicability have not been verified from an official source and recorded. A printed amount is kept as printed.",
+      "rates": [],
+      "sources": [],
+      "explain": {
+        "purpose": "A monthly rent for the service connection.",
+        "verbal_formula": "A fixed monthly amount",
+        "details_title": "What is service rent?",
+        "meaning": "SmartBijli has not found an official rate for it."
+      }
+    },
+    {
+      "id": "late_payment_surcharge",
+      "name": "Late payment surcharge",
+      "group": "late_payment",
+      "printed_field": null,
+      "method": "percent_of_base",
+      "rule_status": "verified",
+      "base": [
+        "billed_charges_excluding_fpa"
+      ],
+      "base_confirmed": false,
+      "what": "An extra amount added when the bill is paid after its due date.",
+      "base_text": "IESCO's terms and conditions: 5% for the three days after the due date, then 10%, on the amount billed excluding government taxes and duties. Bills must be delivered at least seven days before the due date; if a bill is not, the surcharge is levied only after the seventh day from the date of delivery.",
+      "base_open_question": "The tariff terms do not say whether the Fuel Price Adjustment is part of \"the amount billed\". SmartBijli works out the surcharge on the electricity charges without the FPA, taxes and duties (after any subsidy) and shows it only as a conditional amount; with the FPA included it would be higher. Each stage therefore stays as printed.",
+      "stage_identification": "A stage is matched to the 5% rate only when it is printed as payable \"till\" exactly three days after the due date, and to the 10% rate only when it is printed as payable \"after\" a date at least three days after the due date. Any other stage is not matched to a rate. A stage is not matched at all when the bill was issued fewer than seven days before its due date (IESCO Annex-V, general condition 2).",
+      "status_note": "The rates (5%, then 10%) and the delivery condition are IESCO's own terms (Annex-V, general condition 2), but whether the FPA is in the amount they are charged on is not stated, so each printed stage is kept as printed and the official amount is shown only as a conditional. SmartBijli checks that each stage's payable amount equals the payable amount plus that stage's surcharge.",
+      "sources": [
+        {
+          "title": "NEPRA determination for IESCO in light of revised annual rebasing timelines (TRF-607 & TRF-608), Annex-V: Terms and Conditions of Tariff",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2026-01-07",
+          "locator": "Annex-V, Part-I, General Conditions, condition 2 (PDF page 21; Annex page 2)",
+          "role": "IESCO's own terms: bills delivered at least seven days before the due date; 5% LPS for the next three days after the due date and thereafter 10%, on the amount billed excluding Govt. taxes and duties etc.; if the bill is not served at least seven days before the due date, LPS only after the 7th day from delivery.",
+          "url": "https://nepra.org.pk/tariff/Tariff/DISCOs/Rebasing%20Decisions/TRF-607%20AND%20608%20IESCO%20MATTER%20OF%20REQUEST%20BY%20IESCO%20FOR%20DETERMINATION%20OF%20TARIFF%20OF%20REVISED%20ANNUAL%20REBASING%2007-01-2026%20246-53.PDF"
+        },
+        {
+          "title": "S.R.O. 45(I)/2026: notification of NEPRA's IESCO decisions of 7 January 2026",
+          "publisher": "Government of Pakistan, Ministry of Energy (Power Division) (published on the NEPRA website)",
+          "document_date": "2026-01-13",
+          "locator": "Listed by NEPRA as 'Notification S.R.O No. 45(I)/2026 IESCO'; S.R.O. 279(I)/2026 (page 1 of 51, paragraph 3) confirms the 7 January 2026 decisions were notified by S.R.O.s 41-52(I)/2026 of 13 January 2026 and (paragraph 22) revises only Annex-II/III and A, A-I, B, B-I, C",
+          "role": "Gives effect to the IESCO terms and conditions (Annex-V) from 13 January 2026. The Annex-V page inside the scanned S.R.O. was not located individually.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/01%20Jan/S.R.O.%2045(1)2026%20dated%2013.01.2026.pdf"
+        },
+        {
+          "title": "NEPRA decision of 11 July 2024 on the Federal Government motion on the consumer-end tariff (XWDISCOs and K-Electric), FY 2024-25",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2024-07-11",
+          "locator": "Paragraphs 32(ii) and 33, page 13 of the decision",
+          "role": "K-Electric's terms \"have also been aligned with the revised terms & conditions of XWDISCOs\": \"If any bill is not paid by the consumer in full within the due date, a Late Payment Surcharge (LPS) of 5% may be levied for next three (03) days after the due date and thereafter 10% LPS may be charged on the amount billed excluding Govt. taxes and duties etc. In case bill is not served at least seven days before the due date then late payment surcharge will be levied after 7th day from the date of delivery of bill.\" Applied from October 2024.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2024/TRF-100%20XWDISCOS%20and%20KE%20REVIEW%20MOTION%20CONSUMER%20END%20TARIFF%2011-07-2024%2010607-26.PDF"
+        },
+        {
+          "title": "NEPRA Consumer Service Manual (CSM), revised 2025",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2025-11-26",
+          "locator": "Chapter 6: bill particulars table (PDF page 49), the \"Time period for payment of bills\" paragraph and clauses 6.7.2 and 6.8.1 (PDF pages 49-50)",
+          "role": "Amount payable after the due date is the amount payable within the due date plus the late payment surcharge; bills are due within 15 days of issue with clear seven days from delivery; no LPS where the due date is extended.",
+          "url": "https://nepra.org.pk/Legislation/7-Manuals/2025/CONSUMER%20SERVICE%20MANUAL%20(CSM)%20REVISED%202025.pdf"
+        },
+        {
+          "title": "S.R.O. 1287(I)/2025: NEPRA decision on K-Electric's multi-year tariff, FY 2023-24 to FY 2029-30",
+          "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+          "document_date": "2025-07-18",
+          "locator": "Paragraph 30.6 (PDF page 45)",
+          "role": "Restates the notified terms: 5% for the next three days after the due date, then 10%, on the amount billed excluding Govt. taxes and duties.",
+          "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2025/07%20Jul/SRO%201287%20(I)%202025%2018-07-2025.pdf"
+        }
+      ],
+      "rates": [
+        {
+          "from_month": "2024-10",
+          "until_month": "2025-12",
+          "rate_percent": 10,
+          "stage_rates_percent": [
+            5,
+            10
+          ],
+          "grace_days_first_stage": 3,
+          "notification": "NEPRA decision of 11 July 2024, paragraphs 32(ii) and 33 (tariff terms and conditions, general condition 2)",
+          "note": "Bills before IESCO's 2026 terms: recorded from NEPRA's decision, which aligns K-Electric's terms with the revised terms of the XWDISCOs.",
+          "sources": [
+            {
+              "title": "NEPRA decision of 11 July 2024 on the Federal Government motion on the consumer-end tariff (XWDISCOs and K-Electric), FY 2024-25",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2024-07-11",
+              "locator": "Paragraphs 32(ii) and 33, page 13 of the decision",
+              "role": "K-Electric's terms \"have also been aligned with the revised terms & conditions of XWDISCOs\": \"If any bill is not paid by the consumer in full within the due date, a Late Payment Surcharge (LPS) of 5% may be levied for next three (03) days after the due date and thereafter 10% LPS may be charged on the amount billed excluding Govt. taxes and duties etc. In case bill is not served at least seven days before the due date then late payment surcharge will be levied after 7th day from the date of delivery of bill.\" Applied from October 2024.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2024/TRF-100%20XWDISCOS%20and%20KE%20REVIEW%20MOTION%20CONSUMER%20END%20TARIFF%2011-07-2024%2010607-26.PDF"
+            }
+          ]
+        },
+        {
+          "from_month": "2026-01",
+          "until_month": null,
+          "rate_percent": 10,
+          "stage_rates_percent": [
+            5,
+            10
+          ],
+          "grace_days_first_stage": 3,
+          "notification": "IESCO terms and conditions of tariff (NEPRA determination of 7 January 2026, Annex-V, general condition 2), notified by S.R.O. 45(I)/2026 of 13 January 2026",
+          "note": "Same rates as the 2024 decision, now in IESCO's own terms. January 2026 bills issued before 13 January 2026 fall under the earlier terms, which are the same.",
+          "sources": [
+            {
+              "title": "NEPRA determination for IESCO in light of revised annual rebasing timelines (TRF-607 & TRF-608), Annex-V: Terms and Conditions of Tariff",
+              "publisher": "National Electric Power Regulatory Authority (NEPRA)",
+              "document_date": "2026-01-07",
+              "locator": "Annex-V, Part-I, General Conditions, condition 2 (PDF page 21; Annex page 2)",
+              "role": "IESCO's own terms: bills delivered at least seven days before the due date; 5% LPS for the next three days after the due date and thereafter 10%, on the amount billed excluding Govt. taxes and duties etc.; if the bill is not served at least seven days before the due date, LPS only after the 7th day from delivery.",
+              "url": "https://nepra.org.pk/tariff/Tariff/DISCOs/Rebasing%20Decisions/TRF-607%20AND%20608%20IESCO%20MATTER%20OF%20REQUEST%20BY%20IESCO%20FOR%20DETERMINATION%20OF%20TARIFF%20OF%20REVISED%20ANNUAL%20REBASING%2007-01-2026%20246-53.PDF"
+            },
+            {
+              "title": "S.R.O. 45(I)/2026: notification of NEPRA's IESCO decisions of 7 January 2026",
+              "publisher": "Government of Pakistan, Ministry of Energy (Power Division) (published on the NEPRA website)",
+              "document_date": "2026-01-13",
+              "locator": "Listed by NEPRA as 'Notification S.R.O No. 45(I)/2026 IESCO'; S.R.O. 279(I)/2026 (page 1 of 51, paragraph 3) confirms the 7 January 2026 decisions were notified by S.R.O.s 41-52(I)/2026 of 13 January 2026 and (paragraph 22) revises only Annex-II/III and A, A-I, B, B-I, C",
+              "role": "Gives effect to the IESCO terms and conditions (Annex-V) from 13 January 2026. The Annex-V page inside the scanned S.R.O. was not located individually.",
+              "url": "https://nepra.org.pk/tariff/Tariff/Notifications/2026/01%20Jan/S.R.O.%2045(1)2026%20dated%2013.01.2026.pdf"
+            }
+          ]
+        }
+      ],
+      "delivery_rule": {
+        "min_days_before_due": 7,
+        "late_delivery_grace_days": 7,
+        "text": "In case bill is not served at least seven days before the due date then late payment surcharge will be levied after 7th day from the date of delivery of bill.",
+        "reading": "The bill prints its issue date but not its delivery date, and delivery is never before issue. When the bill was issued fewer than seven days before the due date it cannot have been delivered in time, so the printed stage dates are not matched to the 5% / 10% schedule. Otherwise the schedule applies only on condition that the bill was delivered at least seven days before the due date."
+      },
+      "explain": {
+        "purpose": "An extra amount added only if the bill is paid after its due date.",
+        "verbal_formula": "5% (first three days after the due date), then 10% \u00d7 the bill without government taxes and duties",
+        "details_title": "How is the late payment surcharge worked out?",
+        "meaning": "If the bill is not paid in full by the due date, 5% is added for the next three days and 10% after that, on the amount billed excluding government taxes and duties.",
+        "who": "IESCO's terms and conditions of tariff, approved by NEPRA (Annex-V, general condition 2).",
+        "why": "It encourages payment on time.",
+        "exclusions": "If the bill reached you fewer than seven days before the due date, the surcharge starts only after the seventh day from delivery."
+      }
+    }
+  ],
+  "line_explanations": {
+    "energy_charges": {
+      "purpose": "The charge for the electricity units you used this month.",
+      "verbal_formula": "Units consumed \u00d7 government applicable rate per unit",
+      "details_title": "What does Rs {applicable_rate} per unit mean?",
+      "meaning": "Rs {applicable_rate} is the government applicable rate for {status_name} residential consumers in the {slab} slab. NEPRA's determined rate for this row is {determined_rate}; when the government rate is lower, the government pays the difference as a subsidy.",
+      "who": "NEPRA determines the cost-based tariff; the Federal Government notifies the rate consumers pay (S.R.O. 279(I)/2026, Annex-A-1, column D).",
+      "why": "This is the price of the electricity itself, set per unit for each consumer category and consumption slab.",
+      "applies": "Your bill falls in the {slab} slab with {units} units, and your status for this bill is {status_name}.",
+      "slabs": "Residential rates rise with consumption. Only protected consumers get the benefit of one previous slab; un-protected and lifeline consumers pay every unit at the rate of the slab their month falls in."
+    },
+    "fixed_charges": {
+      "purpose": "A monthly charge for your connection capacity, whatever you use.",
+      "verbal_formula": "Sanctioned load (kW) \u00d7 monthly fixed charge per kW",
+      "details_title": "What does Rs {fixed_rate} per kW mean?",
+      "meaning": "Rs {fixed_rate} is the monthly fixed charge for each kilowatt of your sanctioned load in the {status_name} {slab} slab. Your sanctioned load is the connection capacity IESCO approved for you: {load} kW.",
+      "who": "NEPRA and the Federal Government, in the same tariff notification (S.R.O. 279(I)/2026, Annex-A-1, column B).",
+      "why": "Most of the power system's costs (power-plant capacity, the grid, the company's network) are fixed, whatever you use. Since February 2026 part of them is recovered as a monthly charge per kW instead of only per unit.",
+      "applies": "Fixed charges apply to all domestic consumers except lifeline consumers, based on the sanctioned load, not the connected load.",
+      "slabs": "The rate rises with the month's consumption slab. No official rule for splitting it over a longer billing period has been found."
+    },
+    "subsidies": {
+      "purpose": "The part of the cost-based tariff the government pays for you.",
+      "verbal_formula": "Units \u00d7 (NEPRA determined rate \u2212 government applicable rate)",
+      "details_title": "Why is there a subsidy?",
+      "meaning": "NEPRA's determined rate reflects the cost of supply; the government applicable rate is what consumers pay. When the determined rate is higher, the government budget covers the difference (the tariff differential subsidy).",
+      "who": "The Federal Government, within the budgeted tariff differential subsidy approved with S.R.O. 279(I)/2026.",
+      "why": "It keeps electricity cheaper for some consumer categories."
+    },
+    "total_electricity_charges": {
+      "purpose": "Your electricity charges before the subsidy and taxes.",
+      "verbal_formula": "Energy charges + fixed charges + surcharges and adjustments",
+      "details_title": "What is included in total electricity charges?",
+      "meaning": "IESCO prints this as one amount. SmartBijli rebuilds it from the official rates; the parts it cannot confirm are shown as conditional."
+    },
+    "net_electricity_charges": {
+      "purpose": "Your electricity charges after the subsidy, before taxes.",
+      "verbal_formula": "Total electricity charges \u2212 subsidies",
+      "details_title": "What are net electricity charges?",
+      "meaning": "The amount the taxes are worked out on: the electricity charges less any subsidy."
+    },
+    "taxes": {
+      "purpose": "All taxes and duties on this month's electricity, as one total.",
+      "verbal_formula": "Electricity duty + sales tax + income tax (and any other tax)",
+      "details_title": "What is included in taxes?",
+      "meaning": "Your bill prints its taxes as one total. SmartBijli shows the parts it can work out next to it."
+    },
+    "current_bill": {
+      "purpose": "This month's bill.",
+      "verbal_formula": "Net electricity charges + taxes",
+      "details_title": "What is the current bill?",
+      "meaning": "The charges for this month's electricity, including taxes, before arrears and amounts added after it (such as the Total FPA block on this bill)."
+    },
+    "fpa_total": {
+      "purpose": "The Total FPA printed on your bill: the basic FPA together with the duty and sales tax on it, as one amount.",
+      "verbal_formula": "Basic FPA + electricity duty on FPA + GST on FPA",
+      "details_title": "What is the printed Total FPA?",
+      "meaning": "IESCO prints the fuel price adjustment together with its taxes as one amount and adds it after the current bill. The basic FPA (before taxes) is a separate, smaller amount; the duty and sales tax on it are inside this printed Total FPA, so they are counted only once."
+    },
+    "adjustments": {
+      "purpose": "Corrections to earlier bills, when there are any.",
+      "verbal_formula": "As printed on your bill",
+      "details_title": "What are adjustments?",
+      "meaning": "Credits or charges that correct earlier bills."
+    },
+    "arrears": {
+      "purpose": "Unpaid amounts from earlier bills.",
+      "verbal_formula": "Unpaid earlier bills, as printed",
+      "details_title": "What are arrears?",
+      "meaning": "Anything left unpaid from earlier bills is carried into this one."
+    },
+    "installment": {
+      "purpose": "An agreed instalment of an earlier amount.",
+      "verbal_formula": "As agreed with IESCO, as printed",
+      "details_title": "What is an instalment?",
+      "meaning": "Part of an earlier amount you agreed to pay over several bills."
+    },
+    "deferred": {
+      "purpose": "An amount moved to later bills.",
+      "verbal_formula": "As printed on your bill",
+      "details_title": "What is a deferred amount?",
+      "meaning": "An amount whose payment has been postponed."
+    },
+    "grand_total": {
+      "purpose": "Everything payable on this bill by the due date.",
+      "verbal_formula": "Current bill + arrears + instalment + adjustments + Total FPA",
+      "details_title": "How is the grand total made up?",
+      "meaning": "The current bill plus the amounts printed after it. The taxes on the FPA are already inside the Total FPA amount, so they are counted only once."
+    },
+    "payable_by_due_date": {
+      "purpose": "The amount to pay by the due date.",
+      "verbal_formula": "Grand total",
+      "details_title": "What do I pay by the due date?",
+      "meaning": "The grand total, paid in full by the due date, avoids the late payment surcharge."
+    }
+  },
+  "relationship_explanations": {
+    "net_electricity_charges": "Total electricity charges \u2212 subsidies",
+    "current_bill": "Net electricity charges + taxes (+ items printed inside the current bill)",
+    "grand_total": "Current bill + arrears + instalment + adjustments + Total FPA",
+    "payable_by_due_date": "Grand total",
+    "payable_within_due_date": "Current bill + amounts printed after it",
+    "payable_after_due_date": "Amount payable by the due date + late payment surcharge",
+    "iesco_charges_total": "Sum of the IESCO charges printed in that column",
+    "government_charges_total": "Sum of the government charges printed in that column",
+    "total_fpa": "FPA + electricity duty on FPA + GST on FPA",
+    "late_payment_stage": "Amount payable by the due date + this stage's surcharge"
+  }
+}

@@ -1,0 +1,125 @@
+/* Bijli Sathi — clean minimal, Urdu-first. One accent, big text, big touch targets. */
+:root {
+  --bg: #fafafa;
+  --ink: #1a1a1a;
+  --muted: #6b6b6b;
+  --accent: #0d7d4d;
+  --accent-soft: #e6f4ed;
+  --warn: #b45309;
+  --danger: #b91c1c;
+  --card: #ffffff;
+  --line: #e5e5e0;
+  font-family: 'Noto Naskh Arabic', 'Noto Sans', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+.app { max-width: 480px; margin: 0 auto; padding: 20px 18px 48px; min-height: 100dvh; }
+
+.top { text-align: center; margin: 12px 0 24px; }
+.top h1 { margin: 0; font-size: 30px; color: var(--accent); }
+.tagline { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.wake { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
+
+/* The big mic — the heart of the app */
+.mic {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: 100%; padding: 36px 20px; border: 0; border-radius: 24px;
+  background: var(--accent); color: #fff; cursor: pointer;
+  box-shadow: 0 6px 24px rgba(13,125,77,.28);
+  transition: transform .12s ease;
+}
+.mic:active { transform: scale(.98); }
+.mic-icon { font-size: 52px; line-height: 1; }
+.mic-label { font-size: 22px; font-weight: 700; }
+.mic-hint { font-size: 14px; opacity: .9; }
+.mic.is-live { background: var(--danger); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { box-shadow: 0 6px 24px rgba(185,28,28,.3); } 50% { box-shadow: 0 6px 40px rgba(185,28,28,.55); } }
+
+.partial { text-align: center; color: var(--muted); font-size: 16px; margin: 14px 4px 0; }
+
+.typed { margin-top: 26px; }
+.typed label { display: block; font-size: 15px; color: var(--muted); margin-bottom: 8px; }
+.typed-row { display: flex; gap: 8px; }
+.typed-row input {
+  flex: 1; padding: 14px; font-size: 20px; border: 2px solid var(--line); border-radius: 14px;
+  background: var(--card); letter-spacing: 1px;
+}
+.typed-row input:focus { outline: none; border-color: var(--accent); }
+.typed-row button {
+  width: 56px; font-size: 24px; border: 0; border-radius: 14px;
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+.typed-row button:disabled { background: var(--line); cursor: default; }
+
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  padding: 26px 22px; margin-top: 8px;
+}
+.card.center { text-align: center; }
+.card h2 { margin: 0 0 18px; font-size: 20px; text-align: center; }
+
+.ref-big {
+  text-align: center; font-size: 34px; font-weight: 700; letter-spacing: 2px;
+  font-family: 'Noto Sans', monospace; margin: 8px 0 4px; color: var(--accent);
+}
+.ref-big.small { font-size: 22px; color: var(--muted); }
+
+.ru { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 4px; font-size: 15px; color: var(--muted); }
+.ru-opt {
+  min-width: 52px; padding: 8px 14px; font-size: 18px; font-weight: 700;
+  border: 2px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer;
+}
+.ru-opt.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+.actions { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.primary {
+  padding: 16px; font-size: 19px; font-weight: 700; border: 0; border-radius: 14px;
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+.primary:disabled { background: var(--line); color: var(--muted); cursor: default; }
+.ghost {
+  padding: 14px; font-size: 16px; border: 2px solid var(--line); border-radius: 14px;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+
+.spinner {
+  width: 48px; height: 48px; margin: 0 auto 8px; border-radius: 50%;
+  border: 5px solid var(--accent-soft); border-top-color: var(--accent);
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.hint { color: var(--muted); font-size: 14px; }
+
+.bignum {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 14px 4px; border-bottom: 1px solid var(--line);
+}
+.bignum-label { font-size: 17px; color: var(--muted); }
+.bignum-value { font-size: 26px; font-weight: 700; }
+
+.warn { color: var(--warn); font-size: 15px; margin: 14px 0 0; }
+.err-icon {
+  width: 54px; height: 54px; margin: 4px auto 12px; border-radius: 50%;
+  background: #fdecec; color: var(--danger); font-size: 30px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.err-text { font-size: 18px; }
+
+.saved { margin-top: 28px; }
+.saved h2 { font-size: 17px; color: var(--muted); margin: 0 0 10px; }
+.saved-item {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 14px 16px; margin-bottom: 8px; text-align: start;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
+}
+.saved-item strong { font-size: 17px; }
+.saved-item span { color: var(--accent); font-weight: 600; }
+.saved-item small { margin-inline-start: auto; color: var(--muted); }
+
+/* Captcha step — customer reads the code aloud or types it */
+.captcha-img { display: block; margin: 6px auto 4px; border-radius: 10px; border: 1px solid var(--line); }
+.mini-mic {
+  margin-top: 12px; padding: 10px 22px; font-size: 16px; border: 2px solid var(--accent);
+  border-radius: 999px; background: var(--accent-soft); color: var(--accent); cursor: pointer;
+}
+.mini-mic.is-live { border-color: var(--danger); color: var(--danger); background: #fdecec; }
