@@ -39,7 +39,7 @@ export function App() {
   const toConfirm = useCallback((transcript: string) => {
     const digits = digitsOf(transcript)
     setPartial('')
-    if (!digits) { setStage({ name: 'error', message: S.heardNothing }); return }
+    if (!digits) { setStage({ name: 'error', message: S.noDigits }); return }
     setStage({ name: 'confirm', digits, ru: ruCodeOf(transcript) })
   }, [])
 
@@ -50,7 +50,11 @@ export function App() {
       'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.')
     session.current = s
     setListening(true)
-    void s.done.then((text) => { setListening(false); if (text.trim()) toConfirm(text); else setStage({ name: 'error', message: S.heardNothing }) })
+    void s.done.then((out) => {
+      setListening(false)
+      if (out.text.trim()) toConfirm(out.text)
+      else setStage({ name: 'error', message: S.micErrors[out.error ?? 'heard-nothing'] })
+    })
   }, [listening, toConfirm])
 
   const submitTyped = useCallback(() => {
@@ -194,6 +198,7 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
   const [code, setCode] = useState('')
   const [hearing, setHearing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [micErr, setMicErr] = useState('')
   const session = useRef<SpeechSession | null>(null)
 
   // A new image means the previous submit finished (and failed) — unlock.
@@ -214,10 +219,11 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
       'The speaker spells out a six character captcha code as letter names and digits, like "em el you three es gee".')
     session.current = s
     setHearing(true)
-    void s.done.then((text) => {
+    void s.done.then((out) => {
       setHearing(false)
-      const chars = captchaCharsOf(text)
+      const chars = captchaCharsOf(out.text)
       if (chars.length >= 4) submit(chars)
+      else setMicErr(S.micErrors[out.error ?? 'heard-nothing'])
     })
   }, [hearing, busy, submit])
 
@@ -227,6 +233,7 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
     {resolved && <p className="hint">{S.refUpdated} <bdi dir="ltr">{formatRef(resolved)}</bdi></p>}
     <p className="hint">{C.hint}</p>
     {retry && <p className="warn">{C.wrong}</p>}
+    {micErr && !retry && <p className="warn">{micErr}</p>}
     {busy && <div className="spinner small" aria-hidden="true"/>}
     <div className="typed-row">
       <input dir="ltr" inputMode="text" maxLength={8} autoComplete="off" placeholder={C.placeholder}

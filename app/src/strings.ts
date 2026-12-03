@@ -44,7 +44,13 @@ export const S = {
     offline: 'انٹرنیٹ نہیں چل رہا — کنکشن چیک کریں',
     generic: 'کوئی مسئلہ ہو گیا — دوبارہ کوشش کریں',
   } as Record<string, string>,
-  heardNothing: 'کچھ سنائی نہیں دیا — مائیک کے قریب بولیے',
+  noDigits: 'نمبر سنائی نہیں دیا — بل پر چھپا ریفرنس نمبر بولیے یا لکھیے',
+  micErrors: {
+    denied: 'مائیک کی اجازت نہیں ملی — فون Settings → Apps → Bijli Sathi → Permissions سے مائیک آن کریں',
+    'no-mic': 'مائیک نہیں چل سکا — نیچے نمبر لکھ دیں',
+    offline: 'انٹرنیٹ نہیں چل رہا — کنکشن چیک کریں یا نمبر لکھیں',
+    'heard-nothing': 'کچھ سنائی نہیں دیا — مائیک کے قریب بولیے',
+  } as Record<string, string>,
   refUpdated: 'آئی ایس سی او نے نمبر بدل دیا ہے — نیا نمبر:',
   savedOffline: 'محفوظ شدہ بل — انٹرنیٹ کے بغیر بھی دیکھ سکتے ہیں',
 } as const

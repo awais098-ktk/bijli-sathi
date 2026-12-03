@@ -69,8 +69,9 @@ export async function lookupBill(
   return body as BillPayload | CaptchaPayload
 }
 
-/** Recorded clip → text via the backend's Whisper call. '' when it can't hear. */
-export async function transcribeAudio(blob: Blob, hint: string): Promise<string> {
+/** Recorded clip → text via the backend's Whisper call.
+ *  `null` on a network/server failure; '' when it heard nothing. */
+export async function transcribeAudio(blob: Blob, hint: string): Promise<string | null> {
   const fd = new FormData()
   fd.append('audio', blob, 'clip.webm')
   if (hint) fd.append('hint', hint)
@@ -80,8 +81,9 @@ export async function transcribeAudio(blob: Blob, hint: string): Promise<string>
       method: 'POST', body: fd, signal: AbortSignal.timeout(60_000),
     })
   } catch {
-    return ''
+    return null
   }
+  if (!res.ok) return null
   const body = await res.json().catch(() => ({}))
-  return res.ok ? (body.text ?? '') : ''
+  return body.text ?? ''
 }
