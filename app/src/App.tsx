@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { health, isCaptcha, lookupBill, type ApiError } from './api'
-import { captchaCharsOf, digitsOf, formatRef, ruCodeOf } from './refparse'
+import { health, isCaptcha, lookupBill, parseVoice, type ApiError, type ParsedAppliance } from './api'
+import { matchCatalog } from './catalog'
+import { captchaCharsOf, digitsOf, formatRef, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { loadBills, saveBill, type SavedBill } from './storage'
-import { C, S } from './strings'
+import { applianceId, loadAppliances, loadBills, saveAppliances, saveBill, type Appliance, type SavedBill } from './storage'
+import { A, C, S, TABS, U } from './strings'
 
 type Stage =
   | { name: 'home' }
@@ -14,16 +15,20 @@ type Stage =
   | { name: 'bill'; saved: SavedBill }
   | { name: 'error'; message: string }
 
+type Tab = 'bill' | 'appliances' | 'units'
+
 export function App() {
   const [stage, setStage] = useState<Stage>({ name: 'home' })
+  const [tab, setTab] = useState<Tab>('bill')
   const [listening, setListening] = useState(false)
   const [partial, setPartial] = useState('')
   const [typed, setTyped] = useState('')
   const [bills, setBills] = useState<SavedBill[]>([])
+  const [appliances, setAppliances] = useState<Appliance[]>([])
   const [wakeNote, setWakeNote] = useState(false)
   const session = useRef<SpeechSession | null>(null)
 
-  useEffect(() => { setBills(loadBills()) }, [])
+  useEffect(() => { setBills(loadBills()); setAppliances(loadAppliances()) }, [])
 
   // Wake the (possibly sleeping free-tier) backend as soon as the app opens.
   useEffect(() => {
@@ -124,7 +129,7 @@ export function App() {
       {wakeNote && <p className="wake">سرور جاگ رہا ہے — ایک منٹ…</p>}
     </header>
 
-    {stage.name === 'home' && <>
+    {tab === 'bill' && stage.name === 'home' && <>
       <button type="button" className={`mic${listening ? ' is-live' : ''}`} onClick={toggleMic}
         aria-label={listening ? S.stop : S.micCta}>
         <span className="mic-icon">{listening ? '◼' : '🎙'}</span>
@@ -151,7 +156,7 @@ export function App() {
       </section>}
     </>}
 
-    {stage.name === 'confirm' && <section className="card">
+    {tab === 'bill' && stage.name === 'confirm' && <section className="card">
       <h2>{S.isThisRight}</h2>
       <div className="ref-big" dir="ltr">{formatRef(stage.digits)}</div>
       {stage.digits.length !== 14 && <p className="warn">⚠ {stage.digits.length}/14</p>}
@@ -168,27 +173,36 @@ export function App() {
       </div>
     </section>}
 
-    {stage.name === 'fetching' && <section className="card center">
+    {tab === 'bill' && stage.name === 'fetching' && <section className="card center">
       <div className="spinner" aria-hidden="true"/>
       <h2>{S.fetching}</h2>
       <p className="hint">{S.fetchingHint}</p>
       <div className="ref-big small" dir="ltr">{formatRef(stage.digits)}</div>
     </section>}
 
-    {stage.name === 'captcha' && <CaptchaView digits={stage.digits} ru={stage.ru} sessionId={stage.sessionId}
+    {tab === 'bill' && stage.name === 'captcha' && <CaptchaView digits={stage.digits} ru={stage.ru} sessionId={stage.sessionId}
       image={stage.image} retry={stage.retry} resolved={stage.resolved}
       onSubmit={(answer) => void fetchBill(stage.digits, stage.ru, stage.sessionId, answer)}
       onCancel={() => setStage({ name: 'home' })}/>}
 
-    {stage.name === 'bill' && <BillView saved={stage.saved} onBack={() => setStage({ name: 'home' })}/>}
+    {tab === 'bill' && stage.name === 'bill' && <BillView saved={stage.saved} onBack={() => setStage({ name: 'home' })}/>}
 
-    {stage.name === 'error' && <section className="card center">
+    {tab === 'bill' && stage.name === 'error' && <section className="card center">
       <div className="err-icon" aria-hidden="true">!</div>
       <p className="err-text">{stage.message}</p>
       <div className="actions">
         <button type="button" className="primary" onClick={() => setStage({ name: 'home' })}>{S.tryAgain}</button>
       </div>
     </section>}
+
+    {tab === 'appliances' && <AppliancesScreen appliances={appliances} setAppliances={setAppliances} />}
+    {tab === 'units' && <UnitsScreen bills={bills} appliances={appliances} />}
+
+    <nav className="tabs" aria-label="main">
+      {(['bill', 'appliances', 'units'] as const).map((t) =>
+        <button key={t} type="button" className={`tab${tab === t ? ' is-on' : ''}`}
+          onClick={() => setTab(t)}>{TABS[t]}</button>)}
+    </nav>
   </div>
 }
 
@@ -264,5 +278,231 @@ function BillView({ saved, onBack }: { saved: SavedBill; onBack: () => void }) {
       <p className="warn">{S.afterDue(money(bill.payable_after_due_pkr).replace(` ${S.rupees}`, ''), bill.due_date)}</p>}
     <p className="hint">{S.savedOffline}</p>
     <div className="actions"><button type="button" className="primary" onClick={onBack}>{S.back}</button></div>
+  </section>
+}
+
+// ------------------------------------------------------------- appliances (M4)
+
+/** Parsed LLM item → stored appliance. Catalog fills typical watts and a
+ *  sensible default for hours; the user's own numbers always win. */
+function toAppliance(item: ParsedAppliance): Appliance {
+  const cat = matchCatalog(item.name)
+  return {
+    id: applianceId(),
+    en: item.name.toLowerCase().trim(),
+    name: cat?.ur ?? item.name,
+    qty: Math.max(1, Math.min(50, Math.round(item.quantity || 1))),
+    watts: item.watts ?? cat?.watts ?? null,
+    wattSource: item.watts != null ? 'user' : cat ? 'typical' : 'unknown',
+    hoursPerDay: item.hours_per_day ?? cat?.defaultHours ?? 6,
+    cycling: cat?.cycling ?? false,
+    addedAt: new Date().toISOString(),
+  }
+}
+
+function AppliancesScreen({ appliances, setAppliances }: {
+  appliances: Appliance[]; setAppliances: (l: Appliance[]) => void
+}) {
+  type AStage = 'list' | 'parsing' | 'review' | 'hours'
+  const [astage, setAstage] = useState<AStage>('list')
+  const [hearing, setHearing] = useState(false)
+  const [err, setErr] = useState('')
+  const [heard, setHeard] = useState('')
+  const [items, setItems] = useState<ParsedAppliance[]>([])
+  const [pending, setPending] = useState<Appliance[]>([])
+  const [hidx, setHidx] = useState(0)
+  const [hval, setHval] = useState('')
+  const [note, setNote] = useState('')
+  const session = useRef<SpeechSession | null>(null)
+
+  const update = useCallback((list: Appliance[]) => setAppliances(saveAppliances(list)), [setAppliances])
+
+  const toggleMic = useCallback(() => {
+    if (hearing) { session.current?.stop(); setHearing(false); return }
+    if (!speechSupported) { setErr(S.noSpeech); return }
+    const s = listen('ur-PK', () => {},
+      'The speaker lists home electric appliances in Urdu, roman Urdu or English — e.g. "do ceiling fans, ek fridge, dedh ton ka AC".',
+      10_000)
+    session.current = s
+    setHearing(true)
+    setErr('')
+    void s.done.then(async (out) => {
+      setHearing(false)
+      if (!out.text.trim()) { setErr(S.micErrors[out.error ?? 'heard-nothing']); return }
+      setAstage('parsing')
+      try {
+        const parsed = await parseVoice(out.text)
+        const real = parsed.items.filter((i) => i.name.trim())
+        if (parsed.intent !== 'add_appliances' || !real.length) {
+          setErr(A.noItems)
+          setAstage('list')
+          return
+        }
+        setHeard(parsed.heard)
+        setItems(real)
+        setAstage('review')
+      } catch (e) {
+        const errObj = e as ApiError
+        setErr(S.errors[errObj.code] ?? A.parseFailed)
+        setAstage('list')
+      }
+    })
+  }, [hearing])
+
+  // Talk through the flow: review echoes what was heard; hours asks each item.
+  useEffect(() => {
+    if (astage === 'review' && items.length) {
+      const cat = items.map((i) => A.itemLine(Math.round(i.quantity || 1), matchCatalog(i.name)?.ur ?? i.name))
+      speak(`${A.heardTitle.replace(' — ٹھیک ہے؟', '')} ${cat.join('، ')}`)
+    } else if (astage === 'hours' && pending[hidx]) {
+      speak(A.hoursQ(pending[hidx].name))
+    }
+  }, [astage, hidx, items, pending])
+
+  const startHours = useCallback(() => {
+    const built = items.map(toAppliance)
+    setPending(built)
+    setHidx(0)
+    setHval('')
+    setAstage('hours')
+  }, [items])
+
+  const advanceHours = useCallback((hours: number) => {
+    const next = pending.map((p, i) => i === hidx ? { ...p, hoursPerDay: Math.min(24, Math.max(0, hours)) } : p)
+    if (hidx + 1 >= next.length) {
+      // Replace entries for the same appliance, append the rest.
+      const fresh = appliances.filter((a) => !next.some((p) => p.en === a.en))
+      update([...next, ...fresh])
+      setPending([])
+      setNote(A.saved)
+      setAstage('list')
+      speak(A.saved)
+    } else {
+      setPending(next)
+      setHidx(hidx + 1)
+      setHval('')
+    }
+  }, [hidx, pending, appliances, update])
+
+  const hoursMic = useCallback(() => {
+    if (hearing) { session.current?.stop(); setHearing(false); return }
+    if (!speechSupported) return
+    const s = listen('ur-PK', () => {},
+      'The speaker says how many hours a day an appliance runs — a number in Urdu, roman Urdu or English, e.g. "das ghante", "aath", "8 hours".',
+      5_000)
+    session.current = s
+    setHearing(true)
+    void s.done.then((out) => {
+      setHearing(false)
+      const n = smallNumberOf(out.text)
+      if (n != null) advanceHours(n)
+      else if (out.error) setErr(S.micErrors[out.error])
+    })
+  }, [hearing, advanceHours])
+
+  const cur = pending[hidx]
+
+  return <>
+    {astage === 'list' && <>
+      <button type="button" className={`mic${hearing ? ' is-live' : ''}`} onClick={toggleMic}>
+        <span className="mic-icon">{hearing ? '◼' : '🎙'}</span>
+        <span className="mic-label">{hearing ? S.listening : A.micCta}</span>
+        <span className="mic-hint">{A.micHint}</span>
+      </button>
+      {err && <p className="warn">{err}</p>}
+      {note && <p className="hint">{note}</p>}
+      <section className="saved">
+        <h2>{A.title}{appliances.length ? ` — ${A.count(appliances.length)}` : ''}</h2>
+        {!appliances.length && <p className="hint">{A.empty}</p>}
+        {appliances.map((a) => <div key={a.id} className="appliance-row">
+          <div className="appliance-main">
+            <strong>{a.qty} × {a.name}</strong>
+            <small>{a.watts != null
+              ? (a.wattSource === 'user' ? A.userW(a.watts) : A.typicalW(a.watts))
+              : A.unknownW} · {A.hours(a.hoursPerDay)}</small>
+          </div>
+          <div className="appliance-est">{a.watts != null ? A.estUnits(estUnits(a)) : '—'}</div>
+          <div className="appliance-ctl">
+            <button type="button" onClick={() => update(appliances.map((x) => x.id === a.id
+              ? { ...x, hoursPerDay: Math.min(24, +(x.hoursPerDay + 1).toFixed(1)) } : x))}>+h</button>
+            <button type="button" onClick={() => update(appliances.map((x) => x.id === a.id
+              ? { ...x, hoursPerDay: Math.max(0, +(x.hoursPerDay - 1).toFixed(1)) } : x))}>−h</button>
+            <button type="button" className="danger" onClick={() =>
+              update(appliances.filter((x) => x.id !== a.id))}>{A.remove}</button>
+          </div>
+        </div>)}
+      </section>
+    </>}
+
+    {astage === 'parsing' && <section className="card center">
+      <div className="spinner" aria-hidden="true"/>
+      <h2>{A.parsing}</h2>
+    </section>}
+
+    {astage === 'review' && <section className="card">
+      <h2>{A.heardTitle}</h2>
+      {heard && <p className="hint" dir="ltr">“{heard}”</p>}
+      {items.map((i, idx) => {
+        const cat = matchCatalog(i.name)
+        return <div key={idx} className="appliance-row">
+          <div className="appliance-main">
+            <strong>{Math.round(i.quantity || 1)} × {cat?.ur ?? i.name}</strong>
+            <small>{i.watts != null ? A.userW(i.watts)
+              : cat ? A.typicalW(cat.watts) : A.unknownW}</small>
+          </div>
+        </div>
+      })}
+      <div className="actions">
+        <button type="button" className="primary" onClick={startHours}>{A.heardConfirm}</button>
+        <button type="button" className="ghost" onClick={() => { setAstage('list'); setItems([]) }}>{A.heardAgain}</button>
+      </div>
+    </section>}
+
+    {astage === 'hours' && cur && <section className="card center">
+      <h2>{A.hoursQ(cur.name)}</h2>
+      <p className="hint">{A.hoursHint} · {hidx + 1}/{pending.length}</p>
+      <div className="typed-row">
+        <input dir="ltr" inputMode="decimal" placeholder={A.hoursPlaceholder}
+          value={hval} onChange={(e) => setHval(e.currentTarget.value)}
+          onKeyDown={(e) => e.key === 'Enter' && advanceHours(parseFloat(hval) || cur.hoursPerDay)}/>
+        <button type="button" onClick={() => advanceHours(parseFloat(hval) || cur.hoursPerDay)}>✓</button>
+      </div>
+      <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={hoursMic}>
+        {hearing ? '◼' : '🎙'} {hearing ? S.listening : 'بولیے'}
+      </button>
+      <div className="actions">
+        <button type="button" className="ghost" onClick={() => advanceHours(cur.hoursPerDay)}>{A.hoursDontKnow}</button>
+      </div>
+    </section>}
+  </>
+}
+
+// ------------------------------------------------------------- units (M5)
+
+function estUnits(a: Appliance): number {
+  return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 / 1000)
+}
+
+function UnitsScreen({ bills, appliances }: { bills: SavedBill[]; appliances: Appliance[] }) {
+  const billUnits = bills[0]?.bill.units_kwh ?? null
+  if (billUnits == null) return <section className="card center"><p className="err-text">{U.noBill}</p></section>
+  if (!appliances.length) return <section className="card center"><p className="err-text">{U.noAppliances}</p></section>
+
+  const lines = appliances.map((a) => ({ a, kwh: a.watts != null ? estUnits(a) : null }))
+  const estTotal = Math.round(lines.reduce((s, l) => s + (l.kwh ?? 0), 0))
+  const unexplained = billUnits - estTotal
+  const hasCycling = appliances.some((a) => a.cycling)
+
+  return <section className="card">
+    <h2>{U.title}</h2>
+    <div className="bignum"><span className="bignum-label">{U.billUnits}</span><span className="bignum-value" dir="ltr">{billUnits}</span></div>
+    <div className="bignum"><span className="bignum-label">{U.estTotal}</span><span className="bignum-value" dir="ltr">~{estTotal}</span></div>
+    <div className="bignum"><span className="bignum-label">{U.unexplained}</span><span className="bignum-value" dir="ltr">{unexplained}</span></div>
+    <div className="unit-lines">
+      {lines.map(({ a, kwh }) => <p key={a.id} className="unit-line">{U.perItem(a.name, a.qty, kwh)}</p>)}
+    </div>
+    {estTotal > billUnits && <p className="warn">{U.tooHigh}</p>}
+    {hasCycling && <p className="hint">{U.cyclingNote}</p>}
+    <p className="hint">{U.estimateNote}</p>
   </section>
 }

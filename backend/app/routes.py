@@ -17,6 +17,7 @@ Nothing about the customer is logged: portal code redacts references and pages.
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import os
 import re
@@ -277,3 +278,113 @@ def transcribe_voice(request: Request, audio: UploadFile = File(...), hint: str 
     except Exception as exc:  # noqa: BLE001 - API errors carry request details; return a generic refusal
         logger.warning("transcribe failed: %s", type(exc).__name__)
         return _refusal(502, "transcribe_failed", "Voice could not be understood. Please try typing.")
+
+
+# ---------------------------------------------------------------- voice → appliance parse
+#
+# "Do ceiling fans aur ek fridge, dedh ton ka AC" → structured items. This is
+# the LLM's one job; confirmation and arithmetic stay deterministic on-device.
+
+APPLIANCE_ITEM_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": (
+                "Short canonical English name, e.g. 'ceiling fan', 'fridge', 'AC 1.5 ton', "
+                "'LED bulb', 'water motor', 'iron', 'washing machine', 'TV', 'air cooler'. "
+                "Keep size words that change the appliance ('dedh ton' → 1.5 ton AC)."
+            ),
+        },
+        "quantity": {"type": "number", "description": "How many of this appliance the user has."},
+        "watts": {
+            "type": ["number", "null"],
+            "description": "Power in watts ONLY when the user stated it ('80 watt ka fan' → 80). Otherwise null.",
+        },
+        "hours_per_day": {
+            "type": ["number", "null"],
+            "description": "Daily running hours ONLY when the user stated them ('das ghante chalta hai' → 10). Otherwise null.",
+        },
+    },
+    "required": ["name", "quantity", "watts", "hours_per_day"],
+}
+
+APPLIANCE_PARSE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "heard": {
+            "type": "string",
+            "description": "Short English restatement of what was understood, e.g. '2 ceiling fan, 1 fridge'.",
+        },
+        "intent": {
+            "type": "string",
+            "enum": ["add_appliances", "other"],
+            "description": "'add_appliances' when the user lists home appliances to save; 'other' for anything else.",
+        },
+        "items": {"type": "array", "items": APPLIANCE_ITEM_SCHEMA},
+    },
+    "required": ["heard", "intent", "items"],
+}
+
+APPLIANCE_INSTRUCTIONS = """You hear a transcript of an ordinary Pakistani electricity customer telling the app which electric appliances they have at home, in Urdu, roman Urdu or English.
+
+Extract each appliance they mention:
+- name: short canonical English name. Keep size words that change the appliance: "dedh ton" / "sawa ton" → 'AC 1.5 ton', "do ton" → 'AC 2 ton'. Roman-Urdu appliance words map the same way: "pankha" → 'ceiling fan', "frij" → 'fridge', "motor" → 'water motor'.
+- quantity: how many they have; Urdu and roman-Urdu number words count too ("do" = 2, "teen" = 3, "paanch" = 5, "das" = 10). Default 1. "Dedh/sawa" before a size word is the SIZE (1.5 ton), never the count.
+- watts and hours_per_day: only when the user actually stated them, else null.
+
+intent is 'add_appliances' when the user lists appliances to add; 'other' when they said something else (a question, a correction, unrelated words)."""
+
+
+class VoiceParseBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    transcript: str = Field(min_length=1, max_length=600)
+
+
+@router.post("/voice/parse")
+def parse_voice(body: VoiceParseBody, request: Request):
+    """One appliance-listing transcript → structured items for the on-device
+    confirm step. Stateless — the transcript is used and discarded."""
+    ip = request.client.host if request.client else "unknown"
+    if (retry := _ratelimit.attempt(ip)) is not None:
+        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+                        headers={"Retry-After": str(int(retry))})
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return _refusal(503, "parse_disabled", "Voice parsing is not available right now.")
+
+    try:
+        client = OpenAI(api_key=api_key)
+        response = client.responses.create(
+            model=os.getenv("OPENAI_MODEL", "gpt-6-luna").strip() or "gpt-6-luna",
+            input=[{
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": f'TRANSCRIPT: """{body.transcript}"""'},
+                    {"type": "input_text", "text": APPLIANCE_INSTRUCTIONS},
+                ],
+            }],
+            text={"format": {"type": "json_schema", "name": "appliance_parse",
+                             "strict": True, "schema": APPLIANCE_PARSE_SCHEMA}},
+            max_output_tokens=4_000,
+        )
+        text = getattr(response, "output_text", "") or ""
+        data = json.loads(text)
+    except Exception as exc:
+        logger.warning("appliance parse failed: %s", type(exc).__name__)
+        return _refusal(502, "parse_failed", "The appliances could not be understood. Please try again.")
+
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        return _refusal(502, "parse_failed", "The appliances could not be understood. Please try again.")
+    # Clamp quantities to something sane — a mishearing must never create 900 fans.
+    for item in data["items"]:
+        if isinstance(item, dict):
+            for key, lo, hi in (("quantity", 0, 50), ("watts", 0, 10_000), ("hours_per_day", 0, 24)):
+                value = item.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    item[key] = min(max(value, lo), hi)
+    return data

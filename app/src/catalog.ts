@@ -1,0 +1,62 @@
+/**
+ * Built-in typical-wattage catalog for common Pakistani household appliances.
+ * Values are honest typicals — always labelled "معمول" (typical) in the UI and
+ * overridable by the user's own stated watts. `cycling` marks appliances that
+ * run on a duty cycle (compressor/thermostat), so their estimate is rougher.
+ * `defaultHours` pre-fills the "kitne ghante chalta hai?" answer.
+ */
+export interface CatalogEntry {
+  ur: string
+  watts: number
+  cycling: boolean
+  defaultHours: number
+  aliases: string[]
+}
+
+export const CATALOG: Record<string, CatalogEntry> = {
+  'ceiling fan':      { ur: 'پنکھا',            watts: 75,   cycling: false, defaultHours: 10, aliases: ['fan', 'pankha', 'پنکھا', 'ceeling fan'] },
+  'pedestal fan':     { ur: 'اسٹینڈ پنکھا',      watts: 60,   cycling: false, defaultHours: 10, aliases: ['stand fan', 'bracket fan', 'table fan'] },
+  'exhaust fan':      { ur: 'ایگزاسٹ فین',       watts: 25,   cycling: false, defaultHours: 6,  aliases: ['exhaust'] },
+  'fridge':           { ur: 'فریج',             watts: 150,  cycling: true,  defaultHours: 10, aliases: ['refrigerator', 'frij', 'فریج', 'deep fridge'] },
+  'freezer':          { ur: 'فریزر',            watts: 150,  cycling: true,  defaultHours: 10, aliases: ['deep freezer'] },
+  'ac':               { ur: 'اے سی',            watts: 1800, cycling: true,  defaultHours: 6,  aliases: ['air conditioner', 'ac', 'a.c', 'ایسی', 'split'] },
+  'ac 1 ton':         { ur: 'اے سی (ایک ٹن)',    watts: 1200, cycling: true,  defaultHours: 6,  aliases: ['1 ton ac', 'ek ton ac', 'ac 1 ton', 'inverter ac 1 ton'] },
+  'ac 1.5 ton':       { ur: 'اے سی (ڈیڑھ ٹن)',   watts: 1800, cycling: true,  defaultHours: 6,  aliases: ['1.5 ton ac', 'dedh ton ac', 'ac 1.5 ton', 'ac 1.5-ton', 'inverter ac', 'inverter ac 1.5 ton', 'sawa ton ac'] },
+  'ac 2 ton':         { ur: 'اے سی (دو ٹن)',     watts: 2400, cycling: true,  defaultHours: 6,  aliases: ['2 ton ac', 'do ton ac', 'ac 2 ton', 'inverter ac 2 ton'] },
+  'air cooler':       { ur: 'ایئر کولر',         watts: 180,  cycling: false, defaultHours: 10, aliases: ['cooler', 'room cooler', 'desert cooler'] },
+  'led bulb':         { ur: 'ایل ای ڈی بلب',     watts: 9,    cycling: false, defaultHours: 6,  aliases: ['led', 'led light', 'led lamp'] },
+  'energy saver':     { ur: 'اینرجی سیور',       watts: 20,   cycling: false, defaultHours: 6,  aliases: ['saver', 'cfl', 'energy saver bulb'] },
+  'tube light':       { ur: 'ٹیوب لائٹ',         watts: 40,   cycling: false, defaultHours: 6,  aliases: ['tube', 'fluorescent'] },
+  'bulb':             { ur: 'بلب',              watts: 25,   cycling: false, defaultHours: 6,  aliases: ['light', 'light bulb', 'bub'] },
+  'tv':               { ur: 'ٹی وی',            watts: 70,   cycling: false, defaultHours: 5,  aliases: ['television', 'led tv', 'lcd tv', 'led'] },
+  'washing machine':  { ur: 'واشنگ مشین',        watts: 500,  cycling: false, defaultHours: 1,  aliases: ['washer', 'washing', 'machine'] },
+  'iron':             { ur: 'استری',            watts: 1000, cycling: false, defaultHours: 1,  aliases: ['istri', 'استری', 'press'] },
+  'water motor':      { ur: 'وٹر موٹر',          watts: 750,  cycling: false, defaultHours: 1,  aliases: ['motor', 'pump', 'water pump', 'monoblock'] },
+  'microwave':        { ur: 'مائیکروویو',        watts: 1200, cycling: false, defaultHours: 0.5, aliases: ['microwave oven'] },
+  'electric kettle':  { ur: 'الیکٹرک کیتلی',     watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['kettle'] },
+  'computer':         { ur: 'کمپیوٹر',           watts: 200,  cycling: false, defaultHours: 6,  aliases: ['pc', 'desktop', 'desktop computer'] },
+  'laptop':           { ur: 'لیپ ٹاپ',           watts: 65,   cycling: false, defaultHours: 6,  aliases: [] },
+  'electric heater':  { ur: 'الیکٹرک ہیٹر',      watts: 1500, cycling: false, defaultHours: 4,  aliases: ['heater', 'room heater', 'blower heater'] },
+  'geyser':           { ur: 'گیزر',             watts: 2000, cycling: false, defaultHours: 2,  aliases: ['electric geyser', 'water heater', 'instant geyser'] },
+  'water dispenser':  { ur: 'واٹر ڈسپنسر',       watts: 500,  cycling: true,  defaultHours: 4,  aliases: ['dispenser'] },
+  'toaster':          { ur: 'ٹوسٹر',            watts: 800,  cycling: false, defaultHours: 0.5, aliases: [] },
+  'electric oven':    { ur: 'الیکٹرک اوون',      watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['oven', 'baking oven'] },
+  'sewing machine':   { ur: 'سلائی مشین',        watts: 100,  cycling: false, defaultHours: 1,  aliases: ['silai machine'] },
+  'wifi router':      { ur: 'وائی فائی روٹر',    watts: 10,   cycling: false, defaultHours: 24, aliases: ['router', 'internet router', 'wifi'] },
+}
+
+const _norm = (s: string) =>
+  s.toLowerCase().replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/s$/, '')
+
+const _index: [string, CatalogEntry][] = Object.entries(CATALOG)
+  .flatMap(([key, entry]) => [key, ...entry.aliases].map((alias): [string, CatalogEntry] => [_norm(alias), entry]))
+  .sort((a, b) => b[0].length - a[0].length) // longest alias first — 'ac 1 5 ton' before 'ac'
+
+/** Map a parsed/typed appliance name to a catalog entry; null when unknown. */
+export function matchCatalog(name: string): CatalogEntry | null {
+  const n = _norm(name)
+  for (const [alias, entry] of _index) {
+    if (n === alias || n.includes(alias) || alias.includes(n)) return entry
+  }
+  return null
+}

@@ -62,3 +62,48 @@ export const C = {
   wrong: 'کوڈ قبول نہیں ہوا — نیا کوڈ آ گیا ہے، دوبارہ بولیے',
   submit: 'بھیجیے',
 } as const
+
+/** Tabs + appliances (M4) + units breakdown (M5). */
+export const TABS = { bill: 'بل', appliances: 'آلات', units: 'یونٹس' } as const
+
+export const A = {
+  title: 'آپ کے آلات',
+  empty: 'ابھی کوئی آلہ نہیں — مائیک دبا کر بتائیے',
+  micCta: 'اپنے آلات بولیے',
+  micHint: 'مثلاً: "دو سیلنگ فین، ایک فریج، ڈیڑھ ٹن کا اے سی"',
+  parsing: 'سمجھا جا رہا ہے…',
+  heardTitle: 'آپ نے کہا — ٹھیک ہے؟',
+  heardConfirm: 'ٹھیک ہے — آگے بڑھیے',
+  heardAgain: 'نہیں — دوبارہ بولتا ہوں',
+  noItems: 'کوئی آلہ نہیں سنا — آلات کے نام بولیے',
+  hoursQ: (name: string) => `${name} دن میں کتنے گھنٹے چلتا ہے؟`,
+  hoursHint: 'بولیے یا لکھیے — مثلاً "دس" یا 8',
+  hoursNext: 'اگلا',
+  hoursDontKnow: 'نہیں پتہ — معمول رکھیں',
+  hoursPlaceholder: 'گھنٹے',
+  typicalW: (w: number) => `${w}W (معمول)`,
+  userW: (w: number) => `${w}W (آپ کی بتائی)`,
+  unknownW: 'وات نہیں معلوم — یونٹس کا اندازہ نہیں لگے گا',
+  hours: (h: number) => `${h} گھنٹے/دن`,
+  estUnits: (n: number) => `~${n} یونٹ/مہینہ`,
+  remove: 'ہٹائیے',
+  saved: 'محفوظ ہو گئے — اب یونٹس دیکھیے',
+  count: (n: number) => `${n} آلات`,
+  qtyOf: (q: number) => `تعداد ${q}`,
+  parseFailed: 'سمجھ نہیں آیا — آہستہ دوبارہ بولیے',
+  itemLine: (qty: number, name: string) => `${qty} ${name}`,
+} as const
+
+export const U = {
+  title: 'یونٹس کہاں گئے',
+  billUnits: 'بل کے اصل یونٹس',
+  estTotal: 'آلات کا تخمینی استعمال',
+  unexplained: 'ابھی باقی یونٹس',
+  noBill: 'پہلے اپنا بل لائیے — پھر یونٹس کا حساب دکھائے گا',
+  noAppliances: 'پہلے "آلات" ٹیب سے آلات بتائیے — پھر اندازہ بنے گا',
+  perItem: (name: string, qty: number, kwh: number | null) =>
+    kwh == null ? `${qty} × ${name} — اندازہ نہیں` : `${qty} × ${name} — ~${kwh} یونٹ`,
+  cyclingNote: 'فریج اور اے سی آن-آف ہوتے ہیں — ان کا اندازہ تقریباً ہے، اصل سے کم یا زیادہ ہو سکتا ہے',
+  tooHigh: 'آلات کا اندازہ بل کے یونٹس سے زیادہ ہے — گھنٹے یا تعداد دوبارہ دیکھیے',
+  estimateNote: 'یہ اندازہ ہے، بل کا حصہ نہیں — اصل بل وہی ہے جو بل پر لکھا ہے',
+} as const

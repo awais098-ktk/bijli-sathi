@@ -13,7 +13,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); }
-.app { max-width: 480px; margin: 0 auto; padding: 20px 18px 48px; min-height: 100dvh; }
+.app { max-width: 480px; margin: 0 auto; padding: 20px 18px 96px; min-height: 100dvh; }
 
 .top { text-align: center; margin: 12px 0 24px; }
 .top h1 { margin: 0; font-size: 30px; color: var(--accent); }
@@ -124,3 +124,37 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
   border-radius: 999px; background: var(--accent-soft); color: var(--accent); cursor: pointer;
 }
 .mini-mic.is-live { border-color: var(--danger); color: var(--danger); background: #fdecec; }
+
+/* Bottom tab bar — 3 jobs: bill, appliances, units */
+.tabs {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 480px; display: flex; gap: 4px;
+  background: var(--card); border-top: 1px solid var(--line);
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+}
+.tab {
+  flex: 1; padding: 12px 4px; font-size: 17px; font-weight: 600;
+  border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.tab.is-on { background: var(--accent-soft); color: var(--accent); }
+
+/* Appliances list */
+.appliance-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 14px; margin-bottom: 8px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+}
+.appliance-main { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px; }
+.appliance-main strong { font-size: 17px; }
+.appliance-main small { color: var(--muted); font-size: 13px; }
+.appliance-est { color: var(--accent); font-weight: 700; font-size: 15px; }
+.appliance-ctl { display: flex; gap: 6px; }
+.appliance-ctl button {
+  padding: 6px 12px; font-size: 14px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer;
+}
+.appliance-ctl button.danger { color: var(--danger); border-color: #f3c1c1; }
+
+/* Units breakdown */
+.unit-lines { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+.unit-line { margin: 6px 0; font-size: 15px; color: var(--ink); }

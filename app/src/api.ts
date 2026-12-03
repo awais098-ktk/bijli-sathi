@@ -87,3 +87,35 @@ export async function transcribeAudio(blob: Blob, hint: string): Promise<string 
   const body = await res.json().catch(() => ({}))
   return body.text ?? ''
 }
+
+// ------------------------------------------------------- voice → appliances
+
+export interface ParsedAppliance {
+  name: string
+  quantity: number
+  watts: number | null
+  hours_per_day: number | null
+}
+
+export interface VoiceParse {
+  heard: string
+  intent: 'add_appliances' | 'other'
+  items: ParsedAppliance[]
+}
+
+export async function parseVoice(transcript: string): Promise<VoiceParse> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript }),
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch {
+    throw { code: 'offline', detail: '' } as ApiError
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
+  return body as VoiceParse
+}

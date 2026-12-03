@@ -27,3 +27,41 @@ export function saveBill(refNumber: string, payload: BillPayload): SavedBill[] {
   localStorage.setItem(KEY, JSON.stringify(next))
   return next
 }
+
+// ------------------------------------------------------------ appliances (M4)
+
+export interface Appliance {
+  id: string
+  /** Display name — Urdu when the catalog knows it, else what the model heard. */
+  name: string
+  /** Canonical English key (for matching/tips later). */
+  en: string
+  qty: number
+  watts: number | null
+  wattSource: 'user' | 'typical' | 'unknown'
+  hoursPerDay: number
+  /** Compressor/thermostat appliance — estimate is approximate by nature. */
+  cycling: boolean
+  addedAt: string
+}
+
+const AKEY = 'bs_appliances_v1'
+
+export function loadAppliances(): Appliance[] {
+  try {
+    const raw = localStorage.getItem(AKEY)
+    const list = raw ? JSON.parse(raw) : []
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
+}
+
+export function saveAppliances(list: Appliance[]): Appliance[] {
+  localStorage.setItem(AKEY, JSON.stringify(list.slice(0, 60)))
+  return list.slice(0, 60)
+}
+
+export function applianceId(): string {
+  return `a_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+}

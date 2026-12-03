@@ -77,3 +77,36 @@ export function captchaCharsOf(transcript: string): string {
   }
   return out.toUpperCase()
 }
+
+/** Small whole/half numbers for "kitne ghante chalta hai?" — words in en/ur/roman. */
+const SMALL_WORDS: Record<string, number> = {
+  zero: 0, half: 0.5, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+  eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14,
+  fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  'twenty one': 21, 'twenty two': 22, 'twenty three': 23, 'twenty four': 24,
+  'صفر': 0, 'سفر': 0, 'آدھا': 0.5, 'ادھا': 0.5, 'ایک': 1, 'اک': 1, 'دو': 2, 'تین': 3,
+  'چار': 4, 'پانچ': 5, 'چھے': 6, 'چھ': 6, 'سات': 7, 'آٹھ': 8, 'نو': 9, 'دس': 10,
+  'گیارہ': 11, 'بارہ': 12, 'تیرہ': 13, 'چودہ': 14, 'پندرہ': 15, 'سولہ': 16,
+  'سترہ': 17, 'اٹھارہ': 18, 'انیس': 19, 'بیس': 20, 'اکیس': 21, 'بائیس': 22,
+  'تیئیس': 23, 'چوبیس': 24,
+  sifar: 0, adha: 0.5, dedh: 1.5, dhai: 2.5, ek: 1, aik: 1, do: 2, teen: 3, char: 4,
+  chaar: 4, paanch: 5, panch: 5, chhay: 6, chhe: 6, saat: 7, sat: 7, aath: 8, ath: 8,
+  nau: 9, no: 9, das: 10, dasghante: 10, gyarah: 11, barah: 12, terah: 13,
+  chaudah: 14, choda: 14, pandrah: 15, solah: 16, satrah: 17, atharah: 18,
+  unnis: 19, unees: 19, bees: 20, ikkis: 21, bais: 22, teis: 23, chaubis: 24,
+  ghanta: -1, ghante: -1, hour: -1, hours: -1,
+}
+
+/** "das ghante" / "دس گھنٹے" / "8 hours" / "8" → 8. null when no number heard. */
+export function smallNumberOf(transcript: string): number | null {
+  for (const word of transcript.toLowerCase().split(/[\s,.;:،۔]+/)) {
+    if (!word) continue
+    const n = SMALL_WORDS[word]
+    if (n !== undefined && n >= 0) return n
+    if (/^\d{1,3}(\.\d)?$/.test(word)) {
+      const v = parseFloat(word)
+      if (v >= 0 && v <= 24) return v
+    }
+  }
+  return null
+}
