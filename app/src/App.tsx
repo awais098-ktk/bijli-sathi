@@ -30,7 +30,18 @@ export function App() {
   const [wakeNote, setWakeNote] = useState(false)
   const session = useRef<SpeechSession | null>(null)
 
-  useEffect(() => { setBills(loadBills()); setAppliances(loadAppliances()) }, [])
+  useEffect(() => {
+    const bs = loadBills()
+    let apps = loadAppliances()
+    // Pre-meter appliances (saved before appliances became per-reference):
+    // assume they belong to the oldest bill's meter — the one in use first.
+    const oldest = bs[bs.length - 1]?.refNumber
+    if (oldest && apps.some((a) => !a.refNumber)) {
+      apps = saveAppliances(apps.map((a) => a.refNumber ? a : { ...a, refNumber: oldest }))
+    }
+    setBills(bs)
+    setAppliances(apps)
+  }, [])
 
   // Wake the (possibly sleeping free-tier) backend as soon as the app opens.
   useEffect(() => {
@@ -290,10 +301,11 @@ function BillView({ saved, onBack }: { saved: SavedBill; onBack: () => void }) {
 
 /** Parsed LLM item → stored appliance. Catalog fills typical watts and a
  *  sensible default for hours; the user's own numbers always win. */
-function toAppliance(item: ParsedAppliance): Appliance {
+function toAppliance(item: ParsedAppliance, refNumber: string): Appliance {
   const cat = matchCatalog(item.name)
   return {
     id: applianceId(),
+    refNumber,
     en: item.name.toLowerCase().trim(),
     name: cat?.ur ?? item.name,
     qty: Math.max(1, Math.min(50, Math.round(item.quantity || 1))),
@@ -320,6 +332,11 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, onP
   const [hval, setHval] = useState('')
   const [note, setNote] = useState('')
   const session = useRef<SpeechSession | null>(null)
+
+  // The meter being managed — the bill the customer picked (or last opened).
+  const active = bills.find((b) => billKey(b) === activeBillKey) ?? bills[0]
+  const meterRef = active?.refNumber ?? null
+  const mine = meterRef ? appliances.filter((a) => a.refNumber === meterRef) : []
 
   const update = useCallback((list: Appliance[]) => setAppliances(saveAppliances(list)), [setAppliances])
 
@@ -366,18 +383,19 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, onP
   }, [astage, hidx, items, pending])
 
   const startHours = useCallback(() => {
-    const built = items.map(toAppliance)
+    if (!meterRef) return
+    const built = items.map((i) => toAppliance(i, meterRef))
     setPending(built)
     setHidx(0)
     setHval('')
     setAstage('hours')
-  }, [items])
+  }, [items, meterRef])
 
   const advanceHours = useCallback((hours: number) => {
     const next = pending.map((p, i) => i === hidx ? { ...p, hoursPerDay: Math.min(24, Math.max(0, hours)) } : p)
     if (hidx + 1 >= next.length) {
-      // Replace entries for the same appliance, append the rest.
-      const fresh = appliances.filter((a) => !next.some((p) => p.en === a.en))
+      // Replace same-named entries on THIS meter only — other meters keep theirs.
+      const fresh = appliances.filter((a) => !(a.refNumber === meterRef && next.some((p) => p.en === a.en)))
       update([...next, ...fresh])
       setPending([])
       setNote(A.saved)
@@ -388,7 +406,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, onP
       setHidx(hidx + 1)
       setHval('')
     }
-  }, [hidx, pending, appliances, update])
+  }, [hidx, pending, appliances, update, meterRef])
 
   const hoursMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
@@ -410,18 +428,27 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, onP
 
   return <>
     {astage === 'list' && <>
-      <button type="button" className={`mic${hearing ? ' is-live' : ''}`} onClick={toggleMic}>
+      {!bills.length && <section className="card center"><p className="err-text">{A.needBillFirst}</p></section>}
+      {bills.length > 1 && <div className="bill-picker">
+        <p className="hint" style={{ margin: '0 0 2px' }}>{A.meterLabel}</p>
+        {bills.map((b) => <button key={billKey(b)} type="button"
+          className={`bill-chip${active && billKey(b) === billKey(active) ? ' is-on' : ''}`}
+          onClick={() => onPickBill(billKey(b))}>
+          {b.bill.month} <small dir="ltr">{formatRef(b.refNumber)}</small>
+        </button>)}
+      </div>}
+      {meterRef && <button type="button" className={`mic${hearing ? ' is-live' : ''}`} onClick={toggleMic}>
         <span className="mic-icon">{hearing ? '◼' : '🎙'}</span>
         <span className="mic-label">{hearing ? S.listening : A.micCta}</span>
         <span className="mic-hint">{A.micHint}</span>
-      </button>
+      </button>}
       {err && <p className="warn">{err}</p>}
       {note && <p className="hint">{note}</p>}
-      <UnitsSummary bills={bills} appliances={appliances} activeKey={activeBillKey} onPick={onPickBill} />
+      <UnitsSummary bills={bills} appliances={mine} activeKey={activeBillKey} />
       <section className="saved">
-        <h2>{A.title}{appliances.length ? ` — ${A.count(appliances.length)}` : ''}</h2>
-        {!appliances.length && <p className="hint">{A.empty}</p>}
-        {appliances.map((a) => <div key={a.id} className="appliance-row">
+        <h2>{A.title}{mine.length ? ` — ${A.count(mine.length)}` : ''}</h2>
+        {meterRef && !mine.length && <p className="hint">{A.noneForMeter}</p>}
+        {mine.map((a) => <div key={a.id} className="appliance-row">
           <div className="appliance-main">
             <strong>{a.qty} × {a.name}</strong>
             <small>{a.watts != null
@@ -492,8 +519,8 @@ function estUnits(a: Appliance): number {
 
 /** Bill-vs-appliances summary inside the آلات screen — the three numbers stay
  *  separate; the estimate never pretends to be part of the bill. */
-function UnitsSummary({ bills, appliances, activeKey, onPick }: {
-  bills: SavedBill[]; appliances: Appliance[]; activeKey: string | null; onPick: (key: string) => void
+function UnitsSummary({ bills, appliances, activeKey }: {
+  bills: SavedBill[]; appliances: Appliance[]; activeKey: string | null
 }) {
   const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
   const billUnits = active?.bill.units_kwh ?? null
@@ -505,13 +532,6 @@ function UnitsSummary({ bills, appliances, activeKey, onPick }: {
 
   return <section className="card">
     <h2>{U.title}</h2>
-    {bills.length > 1 && active && <div className="bill-picker">
-      {bills.map((b) => <button key={billKey(b)} type="button"
-        className={`bill-chip${billKey(b) === billKey(active) ? ' is-on' : ''}`}
-        onClick={() => onPick(billKey(b))}>
-        {b.bill.month} <small dir="ltr">{formatRef(b.refNumber)}</small>
-      </button>)}
-    </div>}
     <div className="bignum"><span className="bignum-label">{U.billUnits}</span><span className="bignum-value" dir="ltr">{billUnits}</span></div>
     <div className="bignum"><span className="bignum-label">{U.estTotal}</span><span className="bignum-value" dir="ltr">~{estTotal}</span></div>
     <div className="bignum"><span className="bignum-label">{U.unexplained}</span><span className="bignum-value" dir="ltr">{unexplained}</span></div>

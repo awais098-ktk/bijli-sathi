@@ -32,6 +32,9 @@ export function saveBill(refNumber: string, payload: BillPayload): SavedBill[] {
 
 export interface Appliance {
   id: string
+  /** The meter this appliance belongs to — two references are two different
+   *  homes; one meter's fan must never count against another's bill. */
+  refNumber: string
   /** Display name — Urdu when the catalog knows it, else what the model heard. */
   name: string
   /** Canonical English key (for matching/tips later). */
