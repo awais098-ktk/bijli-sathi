@@ -27,6 +27,8 @@ export interface SpeechSession {
 const isNative = Capacitor.isNativePlatform()
 const WebRecognition: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
 
+const openMic = () => navigator.mediaDevices.getUserMedia({ audio: true })
+
 /** Best-known synchronous answer; the native path re-checks at record time. */
 export const speechSupported = isNative || Boolean(WebRecognition)
 
@@ -74,19 +76,21 @@ function nativeListen(onPartial: (text: string) => void, hint: string): SpeechSe
   const done = new Promise<MicOutcome>((resolve) => { resolveDone = resolve })
 
   void (async () => {
-    // OS-level mic grant — reuse the speech plugin's permission prompt.
-    try {
-      const perm = await SpeechRecognition.requestPermissions()
-      if (perm.speechRecognition !== 'granted') { finish({ text: '', error: 'denied' }); return }
-    } catch { /* plugin call failed — still try getUserMedia, which prompts too */ }
+    if (!navigator.mediaDevices?.getUserMedia) { finish({ text: '', error: 'no-mic' }); return }
 
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) { finish({ text: '', error: 'no-mic' }); return }
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    } catch (e: any) {
-      finish({ text: '', error: e?.name === 'NotAllowedError' ? 'denied' : 'no-mic' })
-      return
+    // Ask the WebView directly first — the OS grant may already exist and the
+    // speech plugin's own permission report is unreliable on some phones.
+    let denied = false
+    stream = await openMic().catch((e: any) => {
+      denied = e?.name === 'NotAllowedError' || e?.name === 'SecurityError'
+      return undefined
+    })
+    if (!stream && denied) {
+      // Surface the OS prompt via the plugin, then retry once.
+      try { await SpeechRecognition.requestPermissions() } catch { /* keep going */ }
+      stream = await openMic().catch(() => undefined)
     }
+    if (!stream) { finish({ text: '', error: denied ? 'denied' : 'no-mic' }); return }
 
     try {
       recorder = new MediaRecorder(stream)
