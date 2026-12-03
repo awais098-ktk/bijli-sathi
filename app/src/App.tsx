@@ -15,7 +15,7 @@ type Stage =
   | { name: 'bill'; saved: SavedBill }
   | { name: 'error'; message: string }
 
-type Tab = 'bill' | 'appliances' | 'units'
+type Tab = 'bill' | 'appliances'
 
 export function App() {
   const [stage, setStage] = useState<Stage>({ name: 'home' })
@@ -199,12 +199,12 @@ export function App() {
       </div>
     </section>}
 
-    {tab === 'appliances' && <AppliancesScreen appliances={appliances} setAppliances={setAppliances} />}
-    {tab === 'units' && <UnitsScreen bills={bills} appliances={appliances} activeKey={activeBill}
-      onPick={(key) => { setActiveBill(key); saveActiveBillKey(key) }} />}
+    {tab === 'appliances' && <AppliancesScreen appliances={appliances} setAppliances={setAppliances}
+      bills={bills} activeBillKey={activeBill}
+      onPickBill={(key) => { setActiveBill(key); saveActiveBillKey(key) }} />}
 
     <nav className="tabs" aria-label="main">
-      {(['bill', 'appliances', 'units'] as const).map((t) =>
+      {(['bill', 'appliances'] as const).map((t) =>
         <button key={t} type="button" className={`tab${tab === t ? ' is-on' : ''}`}
           onClick={() => setTab(t)}>{TABS[t]}</button>)}
     </nav>
@@ -305,8 +305,9 @@ function toAppliance(item: ParsedAppliance): Appliance {
   }
 }
 
-function AppliancesScreen({ appliances, setAppliances }: {
+function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, onPickBill }: {
   appliances: Appliance[]; setAppliances: (l: Appliance[]) => void
+  bills: SavedBill[]; activeBillKey: string | null; onPickBill: (key: string) => void
 }) {
   type AStage = 'list' | 'parsing' | 'review' | 'hours'
   const [astage, setAstage] = useState<AStage>('list')
@@ -416,6 +417,7 @@ function AppliancesScreen({ appliances, setAppliances }: {
       </button>
       {err && <p className="warn">{err}</p>}
       {note && <p className="hint">{note}</p>}
+      <UnitsSummary bills={bills} appliances={appliances} activeKey={activeBillKey} onPick={onPickBill} />
       <section className="saved">
         <h2>{A.title}{appliances.length ? ` — ${A.count(appliances.length)}` : ''}</h2>
         {!appliances.length && <p className="hint">{A.empty}</p>}
@@ -488,22 +490,22 @@ function estUnits(a: Appliance): number {
   return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 / 1000)
 }
 
-function UnitsScreen({ bills, appliances, activeKey, onPick }: {
+/** Bill-vs-appliances summary inside the آلات screen — the three numbers stay
+ *  separate; the estimate never pretends to be part of the bill. */
+function UnitsSummary({ bills, appliances, activeKey, onPick }: {
   bills: SavedBill[]; appliances: Appliance[]; activeKey: string | null; onPick: (key: string) => void
 }) {
   const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
   const billUnits = active?.bill.units_kwh ?? null
-  if (billUnits == null) return <section className="card center"><p className="err-text">{U.noBill}</p></section>
-  if (!appliances.length) return <section className="card center"><p className="err-text">{U.noAppliances}</p></section>
+  if (!appliances.length || billUnits == null) return null
 
-  const lines = appliances.map((a) => ({ a, kwh: a.watts != null ? estUnits(a) : null }))
-  const estTotal = Math.round(lines.reduce((s, l) => s + (l.kwh ?? 0), 0))
+  const estTotal = Math.round(appliances.reduce((s, a) => s + (a.watts != null ? estUnits(a) : 0), 0))
   const unexplained = billUnits - estTotal
   const hasCycling = appliances.some((a) => a.cycling)
 
   return <section className="card">
     <h2>{U.title}</h2>
-    {bills.length > 1 && <div className="bill-picker">
+    {bills.length > 1 && active && <div className="bill-picker">
       {bills.map((b) => <button key={billKey(b)} type="button"
         className={`bill-chip${billKey(b) === billKey(active) ? ' is-on' : ''}`}
         onClick={() => onPick(billKey(b))}>
@@ -513,9 +515,6 @@ function UnitsScreen({ bills, appliances, activeKey, onPick }: {
     <div className="bignum"><span className="bignum-label">{U.billUnits}</span><span className="bignum-value" dir="ltr">{billUnits}</span></div>
     <div className="bignum"><span className="bignum-label">{U.estTotal}</span><span className="bignum-value" dir="ltr">~{estTotal}</span></div>
     <div className="bignum"><span className="bignum-label">{U.unexplained}</span><span className="bignum-value" dir="ltr">{unexplained}</span></div>
-    <div className="unit-lines">
-      {lines.map(({ a, kwh }) => <p key={a.id} className="unit-line">{U.perItem(a.name, a.qty, kwh)}</p>)}
-    </div>
     {estTotal > billUnits && <p className="warn">{U.tooHigh}</p>}
     {hasCycling && <p className="hint">{U.cyclingNote}</p>}
     <p className="hint">{U.estimateNote}</p>
