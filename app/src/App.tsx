@@ -4,7 +4,7 @@ import { matchCatalog } from './catalog'
 import { captchaCharsOf, digitsOf, formatRef, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, loadAppliances, loadBills, saveAppliances, saveBill, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, loadActiveBillKey, loadAppliances, loadBills, saveActiveBillKey, saveAppliances, saveBill, type Appliance, type SavedBill } from './storage'
 import { A, C, S, TABS, U } from './strings'
 
 type Stage =
@@ -25,6 +25,8 @@ export function App() {
   const [typed, setTyped] = useState('')
   const [bills, setBills] = useState<SavedBill[]>([])
   const [appliances, setAppliances] = useState<Appliance[]>([])
+  // The bill "units" is about — the one the customer last opened.
+  const [activeBill, setActiveBill] = useState<string | null>(loadActiveBillKey())
   const [wakeNote, setWakeNote] = useState(false)
   const session = useRef<SpeechSession | null>(null)
 
@@ -90,6 +92,8 @@ export function App() {
       const updated = saveBill(canonical, payload)
       setBills(updated)
       const saved = updated.find((b) => b.refNumber === canonical && b.bill.month === payload.bill.month)!
+      setActiveBill(billKey(saved))
+      saveActiveBillKey(billKey(saved))
       setStage({ name: 'bill', saved })
     } catch (err) {
       const e = err as ApiError
@@ -148,7 +152,7 @@ export function App() {
       {bills.length > 0 && <section className="saved">
         <h2>{S.myBills}</h2>
         {bills.map((b) => <button key={`${b.refNumber}-${b.bill.month}`} type="button" className="saved-item"
-          onClick={() => setStage({ name: 'bill', saved: b })}>
+          onClick={() => { setActiveBill(billKey(b)); saveActiveBillKey(billKey(b)); setStage({ name: 'bill', saved: b }) }}>
           <strong>{b.bill.month ?? '—'}</strong>
           <span>{b.bill.amount_due_pkr != null ? `${b.bill.amount_due_pkr} ${S.rupees}` : ''}</span>
           <small dir="ltr">{formatRef(b.refNumber)}</small>
@@ -196,7 +200,8 @@ export function App() {
     </section>}
 
     {tab === 'appliances' && <AppliancesScreen appliances={appliances} setAppliances={setAppliances} />}
-    {tab === 'units' && <UnitsScreen bills={bills} appliances={appliances} />}
+    {tab === 'units' && <UnitsScreen bills={bills} appliances={appliances} activeKey={activeBill}
+      onPick={(key) => { setActiveBill(key); saveActiveBillKey(key) }} />}
 
     <nav className="tabs" aria-label="main">
       {(['bill', 'appliances', 'units'] as const).map((t) =>
@@ -483,8 +488,11 @@ function estUnits(a: Appliance): number {
   return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 / 1000)
 }
 
-function UnitsScreen({ bills, appliances }: { bills: SavedBill[]; appliances: Appliance[] }) {
-  const billUnits = bills[0]?.bill.units_kwh ?? null
+function UnitsScreen({ bills, appliances, activeKey, onPick }: {
+  bills: SavedBill[]; appliances: Appliance[]; activeKey: string | null; onPick: (key: string) => void
+}) {
+  const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
+  const billUnits = active?.bill.units_kwh ?? null
   if (billUnits == null) return <section className="card center"><p className="err-text">{U.noBill}</p></section>
   if (!appliances.length) return <section className="card center"><p className="err-text">{U.noAppliances}</p></section>
 
@@ -495,6 +503,13 @@ function UnitsScreen({ bills, appliances }: { bills: SavedBill[]; appliances: Ap
 
   return <section className="card">
     <h2>{U.title}</h2>
+    {bills.length > 1 && <div className="bill-picker">
+      {bills.map((b) => <button key={billKey(b)} type="button"
+        className={`bill-chip${billKey(b) === billKey(active) ? ' is-on' : ''}`}
+        onClick={() => onPick(billKey(b))}>
+        {b.bill.month} <small dir="ltr">{formatRef(b.refNumber)}</small>
+      </button>)}
+    </div>}
     <div className="bignum"><span className="bignum-label">{U.billUnits}</span><span className="bignum-value" dir="ltr">{billUnits}</span></div>
     <div className="bignum"><span className="bignum-label">{U.estTotal}</span><span className="bignum-value" dir="ltr">~{estTotal}</span></div>
     <div className="bignum"><span className="bignum-label">{U.unexplained}</span><span className="bignum-value" dir="ltr">{unexplained}</span></div>

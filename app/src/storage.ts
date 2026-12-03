@@ -65,3 +65,17 @@ export function saveAppliances(list: Appliance[]): Appliance[] {
 export function applianceId(): string {
   return `a_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
 }
+
+// -------------------------------------------- which bill "units" talks about
+
+const BKEY = 'bs_active_bill_v1'
+
+export const billKey = (b: SavedBill) => `${b.refNumber}|${b.bill.month}`
+
+export function loadActiveBillKey(): string | null {
+  try { return localStorage.getItem(BKEY) } catch { return null }
+}
+
+export function saveActiveBillKey(key: string): void {
+  try { localStorage.setItem(BKEY, key) } catch { /* storage full — harmless */ }
+}
