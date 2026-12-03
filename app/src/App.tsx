@@ -5,7 +5,9 @@ import { captchaCharsOf, digitsOf, formatRef, ruCodeOf, smallNumberOf } from './
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
 import { applianceId, billKey, loadActiveBillKey, loadAppliances, loadBills, saveActiveBillKey, saveAppliances, saveBill, type Appliance, type SavedBill } from './storage'
-import { A, C, S, TABS, U } from './strings'
+import { scheduleDueReminders } from './remind'
+import { applianceKwh, tipsFor } from './tips'
+import { A, C, S, TABS, TP, U } from './strings'
 
 type Stage =
   | { name: 'home' }
@@ -15,7 +17,7 @@ type Stage =
   | { name: 'bill'; saved: SavedBill }
   | { name: 'error'; message: string }
 
-type Tab = 'bill' | 'appliances'
+type Tab = 'bill' | 'appliances' | 'tips'
 
 export function App() {
   const [stage, setStage] = useState<Stage>({ name: 'home' })
@@ -41,6 +43,7 @@ export function App() {
     }
     setBills(bs)
     setAppliances(apps)
+    bs.forEach((b) => void scheduleDueReminders(b))
   }, [])
 
   // Wake the (possibly sleeping free-tier) backend as soon as the app opens.
@@ -105,6 +108,7 @@ export function App() {
       const saved = updated.find((b) => b.refNumber === canonical && b.bill.month === payload.bill.month)!
       setActiveBill(billKey(saved))
       saveActiveBillKey(billKey(saved))
+      void scheduleDueReminders(saved)
       setStage({ name: 'bill', saved })
     } catch (err) {
       const e = err as ApiError
@@ -200,7 +204,8 @@ export function App() {
       onSubmit={(answer) => void fetchBill(stage.digits, stage.ru, stage.sessionId, answer)}
       onCancel={() => setStage({ name: 'home' })}/>}
 
-    {tab === 'bill' && stage.name === 'bill' && <BillView saved={stage.saved} onBack={() => setStage({ name: 'home' })}/>}
+    {tab === 'bill' && stage.name === 'bill' && <BillView saved={stage.saved} bills={bills}
+      onBack={() => setStage({ name: 'home' })}/>}
 
     {tab === 'bill' && stage.name === 'error' && <section className="card center">
       <div className="err-icon" aria-hidden="true">!</div>
@@ -213,9 +218,10 @@ export function App() {
     {tab === 'appliances' && <AppliancesScreen appliances={appliances} setAppliances={setAppliances}
       bills={bills} activeBillKey={activeBill}
       onPickBill={(key) => { setActiveBill(key); saveActiveBillKey(key) }} />}
+    {tab === 'tips' && <TipsScreen appliances={appliances} bills={bills} activeKey={activeBill} />}
 
     <nav className="tabs" aria-label="main">
-      {(['bill', 'appliances'] as const).map((t) =>
+      {(['bill', 'appliances', 'tips'] as const).map((t) =>
         <button key={t} type="button" className={`tab${tab === t ? ' is-on' : ''}`}
           onClick={() => setTab(t)}>{TABS[t]}</button>)}
     </nav>
@@ -282,9 +288,14 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
   </section>
 }
 
-function BillView({ saved, onBack }: { saved: SavedBill; onBack: () => void }) {
+function BillView({ saved, bills, onBack }: { saved: SavedBill; bills: SavedBill[]; onBack: () => void }) {
   const { bill } = saved
   const money = (v: number | null) => v != null ? `${v.toLocaleString('en-PK')} ${S.rupees}` : '—'
+  // Forecast-lite (M8): a range over this meter's past amounts — never a promise.
+  const history = bills
+    .filter((b) => b.refNumber === saved.refNumber && b.bill.amount_due_pkr != null)
+    .map((b) => b.bill.amount_due_pkr!)
+  const forecast = history.length >= 2 ? [Math.min(...history), Math.max(...history)] : null
   return <section className="card">
     <h2>{S.yourBill} — {bill.month ?? ''}</h2>
     <div className="bignum"><span className="bignum-label">{S.amount}</span><span className="bignum-value">{money(bill.amount_due_pkr)}</span></div>
@@ -292,6 +303,7 @@ function BillView({ saved, onBack }: { saved: SavedBill; onBack: () => void }) {
     <div className="bignum"><span className="bignum-label">{S.units}</span><span className="bignum-value" dir="ltr">{bill.units_kwh ?? '—'}</span></div>
     {bill.payable_after_due_pkr != null && bill.due_date &&
       <p className="warn">{S.afterDue(money(bill.payable_after_due_pkr).replace(` ${S.rupees}`, ''), bill.due_date)}</p>}
+    {forecast && <p className="hint">{S.forecast(forecast[0], forecast[1])}</p>}
     <p className="hint">{S.savedOffline}</p>
     <div className="actions"><button type="button" className="primary" onClick={onBack}>{S.back}</button></div>
   </section>
@@ -538,5 +550,32 @@ function UnitsSummary({ bills, appliances, activeKey }: {
     {estTotal > billUnits && <p className="warn">{U.tooHigh}</p>}
     {hasCycling && <p className="hint">{U.cyclingNote}</p>}
     <p className="hint">{U.estimateNote}</p>
+  </section>
+}
+
+// ------------------------------------------------------------- tips (M6)
+
+function TipsScreen({ appliances, bills, activeKey }: {
+  appliances: Appliance[]; bills: SavedBill[]; activeKey: string | null
+}) {
+  const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
+  if (!active) return <section className="card center"><p className="err-text">{TP.noBill}</p></section>
+  const mine = appliances.filter((a) => a.refNumber === active.refNumber)
+  if (!mine.length) return <section className="card center"><p className="err-text">{TP.noAppliances}</p></section>
+
+  const tips = tipsFor(mine)
+  const top = mine.filter((a) => a.watts != null).sort((x, y) => applianceKwh(y) - applianceKwh(x))[0]
+
+  return <section className="card">
+    <h2>{TP.title}</h2>
+    <p className="hint">{TP.forMeter(formatRef(active.refNumber))}</p>
+    {top && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
+    <div className="tip-list">
+      {tips.map(({ tip, from }) => <div key={tip.id} className="tip-row">
+        <p className="tip-text">{tip.text}</p>
+        <p className="hint">{tip.savingUnits != null ? TP.saving(tip.savingUnits) : TP.noSavingEstimate}
+          {from?.name ? ` · ${from.name}` : ''}</p>
+      </div>)}
+    </div>
   </section>
 }

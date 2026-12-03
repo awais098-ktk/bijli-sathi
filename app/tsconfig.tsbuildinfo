@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/api.ts","./src/catalog.ts","./src/main.tsx","./src/refparse.ts","./src/speak.ts","./src/speech.ts","./src/storage.ts","./src/strings.ts","./src/vite-env.d.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/api.ts","./src/catalog.ts","./src/main.tsx","./src/refparse.ts","./src/remind.ts","./src/speak.ts","./src/speech.ts","./src/storage.ts","./src/strings.ts","./src/tips.ts","./src/vite-env.d.ts"],"version":"5.9.3"}

@@ -53,6 +53,8 @@ export const S = {
   } as Record<string, string>,
   refUpdated: 'آئی ایس سی او نے نمبر بدل دیا ہے — نیا نمبر:',
   savedOffline: 'محفوظ شدہ بل — انٹرنیٹ کے بغیر بھی دیکھ سکتے ہیں',
+  forecast: (lo: number, hi: number) =>
+    `اگلے بل کا اندازہ: ${lo.toLocaleString('en-PK')} – ${hi.toLocaleString('en-PK')} روپے — صرف اندازہ ہے، اصل سے کم یا زیادہ ہو سکتا ہے`,
 } as const
 
 export const C = {
@@ -64,7 +66,18 @@ export const C = {
 } as const
 
 /** Tabs + appliances (M4) + units breakdown (M5). */
-export const TABS = { bill: 'بل', appliances: 'آلات', units: 'یونٹس' } as const
+export const TABS = { bill: 'بل', appliances: 'آلات', tips: 'مشورے' } as const
+
+/** Savings tips (M6) + forecast/reminders (M8). */
+export const TP = {
+  title: 'بچت کے مشورے',
+  forMeter: (ref: string) => `${ref} کے آلات کے حساب سے`,
+  biggest: (name: string, kwh: number) => `سب سے زیادہ یونٹس: ${name} — ~${kwh} یونٹ/مہینہ`,
+  saving: (n: number) => `تقریباً ${n} یونٹ/مہینہ بچ سکتے ہیں`,
+  noSavingEstimate: 'کتنا بچے گا یہ اندازہ نہیں لگا سکتے',
+  noAppliances: 'پہلے "آلات" ٹیب سے آلات بتائیے — تب آپ کے حساب کے مشورے بنیں گے',
+  noBill: 'پہلے اپنا بل لائیے — مشورے اسی نمبر کے آلات پر بنتے ہیں',
+} as const
 
 export const A = {
   title: 'آپ کے آلات',

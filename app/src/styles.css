@@ -168,3 +168,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 
 .unit-lines { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
 .unit-line { margin: 6px 0; font-size: 15px; color: var(--ink); }
+
+/* Savings tips */
+.tip-list { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.tip-row { padding: 14px; background: var(--accent-soft); border-radius: 14px; }
+.tip-text { margin: 0 0 6px; font-size: 16px; line-height: 1.7; }
