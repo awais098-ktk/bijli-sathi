@@ -75,6 +75,8 @@ jobs:
   web:
     runs-on: ubuntu-latest
     permissions:
+      contents: read   # private repo — checkout needs this; declaring any
+                       # permission without it drops contents to none
       pages: write
       id-token: write
     environment:
