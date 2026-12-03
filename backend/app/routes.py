@@ -33,7 +33,7 @@ from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import iesco_portal, iesco_refresolve, iesco_sanitize
-from .bill_extractor import BillExtractionError, extract_bill_text
+from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, extract_bill_text, repair_bill_fields
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +218,14 @@ def lookup_bill(body: LookupBody, request: Request):
         return _refusal(502, "extraction_failed", "The bill could not be read. Please try again.")
 
     data = result.get("data") or {}
+    # Extraction is nondeterministic — a missed card field gets one focused
+    # re-read of the same sanitized text before being reported absent.
+    missing = [f for f in REPAIRABLE_FIELDS if data.get(f) is None]
+    if missing:
+        try:
+            data.update(repair_bill_fields(text, missing))
+        except Exception:
+            logger.exception("Field repair pass failed")
     bill = {
         "month": data.get("bill_month"),
         "amount_due_pkr": data.get("payable_by_due_date_pkr"),

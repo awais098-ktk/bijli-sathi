@@ -1097,6 +1097,61 @@ def extract_bill_text(text: str) -> dict:
     return _extract(api_key, model, {"type": "input_text", "text": text}, "openai_text_online_bill")
 
 
+# The fields the customer sees on the bill card. The model occasionally misses
+# one on a first pass; each gets a single focused re-read of the same sanitized
+# text before the field is reported as absent.
+REPAIRABLE_FIELDS = (
+    "payable_by_due_date_pkr",
+    "due_date",
+    "billed_units_kwh",
+    "payable_after_due_date_pkr",
+    "customer_name",
+)
+
+_REPAIR_INSTRUCTIONS = """Re-check this sanitized electricity bill text for the requested fields — an earlier pass left them null. Return each field's printed value, or null when it is genuinely not printed or is unreadable.
+
+Take only what is printed on this bill: never compute, never guess, never copy a value from a different section or a history row. customer_name is the consumer name printed near the top of the bill. billed_units_kwh is the Units figure in this bill's charges area, not a history row. payable_after_due_date_pkr is the amount payable after the due date."""
+
+
+def repair_bill_fields(text: str, fields: list[str]) -> dict:
+    """One focused second pass over the same sanitized text for fields the main
+    extraction left null. Still extraction — printed values only, never computed.
+    Returns only the fields it found (non-null)."""
+    wanted = [f for f in fields if f in REPAIRABLE_FIELDS]
+    if not wanted or not isinstance(text, str) or not text.strip():
+        return {}
+
+    def _field_schema(field: str) -> dict:
+        if field.endswith("_pkr") or field == "billed_units_kwh":
+            return {"type": ["integer", "null"]}
+        return {"type": ["string", "null"]}
+
+    api_key, model = _openai_settings()
+    client = OpenAI(api_key=api_key)
+    response = client.responses.create(
+        model=model,
+        input=[{
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": f'FIELDS TO FIND: {", ".join(wanted)}\n\nBILL TEXT:\n"""{text}"""'},
+                {"type": "input_text", "text": _REPAIR_INSTRUCTIONS},
+            ],
+        }],
+        text={"format": {"type": "json_schema", "name": "iesco_field_repair", "strict": True,
+                         "schema": {"type": "object", "additionalProperties": False, "required": wanted,
+                                    "properties": {f: _field_schema(f) for f in wanted}}}},
+        max_output_tokens=2_000,
+    )
+    out = getattr(response, "output_text", "") or ""
+    if not out.strip():
+        return {}
+    try:
+        found = json.loads(out)
+    except json.JSONDecodeError:
+        return {}
+    return {f: v for f, v in found.items() if f in wanted and v is not None}
+
+
 def extract_bill_file(file_path: Path) -> dict:
     """Extract structured bill data from PDF, JPG, JPEG or PNG."""
 
