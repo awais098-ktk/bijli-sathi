@@ -119,3 +119,19 @@ export async function parseVoice(transcript: string): Promise<VoiceParse> {
   if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
   return body as VoiceParse
 }
+
+/** Server-side TTS — an Urdu voice on browsers that ship none (laptops). */
+export async function ttsAudio(text: string): Promise<Blob | null> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/voice/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text.slice(0, 500) }),
+      signal: AbortSignal.timeout(30_000),
+    })
+  } catch {
+    return null
+  }
+  return res.ok ? res.blob() : null
+}

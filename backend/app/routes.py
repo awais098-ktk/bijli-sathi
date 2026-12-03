@@ -28,7 +28,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -388,3 +388,40 @@ def parse_voice(body: VoiceParseBody, request: Request):
                 if isinstance(value, (int, float)) and not isinstance(value, bool):
                     item[key] = min(max(value, lo), hi)
     return data
+
+
+# ---------------------------------------------------------------- voice → speech (TTS)
+#
+# Desktop browsers ship no Urdu speech voice, so the web app's spoken prompts
+# come from here — the same audio everywhere instead of silence on a laptop.
+
+class TtsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/voice/tts")
+def voice_tts(body: TtsBody, request: Request):
+    ip = request.client.host if request.client else "unknown"
+    if (retry := _ratelimit.attempt(ip)) is not None:
+        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+                        headers={"Retry-After": str(int(retry))})
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return _refusal(503, "tts_disabled", "Voice output is not available right now.")
+
+    try:
+        client = OpenAI(api_key=api_key)
+        speech = client.audio.speech.create(
+            model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
+            voice=os.getenv("OPENAI_TTS_VOICE", "alloy"),
+            input=body.text,
+            response_format="mp3",
+        )
+        return Response(content=speech.content, media_type="audio/mpeg",
+                        headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        logger.warning("tts failed: %s", type(exc).__name__)
+        return _refusal(502, "tts_failed", "Voice output could not be made. Please try again.")

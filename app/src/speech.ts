@@ -1,10 +1,9 @@
 /** Speech input — Urdu first.
  *
- * Two engines behind one tiny interface:
- *  - Native Android (Capacitor): records a clip with MediaRecorder and sends
- *    it to the backend's Whisper transcription — far more reliable on Urdu
- *    and spelled letters than the device's SpeechRecognizer.
- *  - Browser (dev machines): the Web Speech API, where Chrome offers it.
+ * One path everywhere MediaRecorder works (native WebView AND desktop/mobile
+ * browsers): record a clip → backend Whisper transcription. The browser's own
+ * Web Speech API is only a last-resort fallback — it ends on a short pause and
+ * its Urdu is weak, which was why spoken numbers took 5-6 tries on the web.
  *
  * `done` resolves with a MicOutcome — text plus, on failure, a reason the UI
  * can turn into an honest message (denied / no-mic / offline / heard-nothing)
@@ -29,8 +28,10 @@ const WebRecognition: any = (window as any).SpeechRecognition ?? (window as any)
 
 const openMic = () => navigator.mediaDevices.getUserMedia({ audio: true })
 
-/** Best-known synchronous answer; the native path re-checks at record time. */
-export const speechSupported = isNative || Boolean(WebRecognition)
+const hasRecorder = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
+
+/** Best-known synchronous answer; the record path re-checks at record time. */
+export const speechSupported = hasRecorder || isNative || Boolean(WebRecognition)
 
 export function listen(
   lang: string,
@@ -38,7 +39,8 @@ export function listen(
   hint = '',
   autoStopMs = 30_000,
 ): SpeechSession {
-  return isNative ? nativeListen(onPartial, hint, autoStopMs) : webListen(lang, onPartial)
+  if (hasRecorder) return recorderListen(onPartial, hint, autoStopMs)
+  return webListen(lang, onPartial)
 }
 
 function webListen(lang: string, onPartial: (text: string) => void): SpeechSession {
@@ -66,7 +68,7 @@ function webListen(lang: string, onPartial: (text: string) => void): SpeechSessi
   return { stop: () => rec.stop(), done }
 }
 
-function nativeListen(onPartial: (text: string) => void, hint: string, autoStopMs: number): SpeechSession {
+function recorderListen(onPartial: (text: string) => void, hint: string, autoStopMs: number): SpeechSession {
   let resolveDone: (o: MicOutcome) => void = () => {}
   let settled = false
   let recorder: MediaRecorder | undefined
@@ -90,8 +92,9 @@ function nativeListen(onPartial: (text: string) => void, hint: string, autoStopM
       denied = e?.name === 'NotAllowedError' || e?.name === 'SecurityError'
       return undefined
     })
-    if (!stream && denied) {
-      // Surface the OS prompt via the plugin, then retry once.
+    if (!stream && denied && isNative) {
+      // Native only: surface the OS prompt via the plugin, then retry once.
+      // On web, getUserMedia's own prompt already covers this.
       try { await SpeechRecognition.requestPermissions() } catch { /* keep going */ }
       stream = await openMic().catch(() => undefined)
     }
