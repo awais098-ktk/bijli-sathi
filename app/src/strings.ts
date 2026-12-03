@@ -55,6 +55,12 @@ export const S = {
   savedOffline: 'محفوظ شدہ بل — انٹرنیٹ کے بغیر بھی دیکھ سکتے ہیں',
   forecast: (lo: number, hi: number) =>
     `اگلے بل کا اندازہ: ${lo.toLocaleString('en-PK')} – ${hi.toLocaleString('en-PK')} روپے — صرف اندازہ ہے، اصل سے کم یا زیادہ ہو سکتا ہے`,
+  customerName: 'نام',
+  afterDueLabel: 'تاریخ گزرنے کے بعد',
+  askCta: 'بل کے بارے میں پوچھیے',
+  askThinking: 'جواب سوچ رہا ہوں…',
+  askHint: 'مثلاً: "بل کتنا ہے؟"، "آخری تاریخ کب ہے؟"، "یونٹس کتنے ہیں؟"',
+  askNone: 'ابھی بل کھولیے — تب اس کے بارے میں پوچھ سکتے ہیں',
 } as const
 
 export const C = {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { health, isCaptcha, lookupBill, parseVoice, type ApiError, type ParsedAppliance } from './api'
+import { askVoice, health, isCaptcha, lookupBill, parseVoice, type ApiError, type ParsedAppliance } from './api'
 import { matchCatalog } from './catalog'
-import { captchaCharsOf, digitsOf, formatRef, ruCodeOf, smallNumberOf } from './refparse'
+import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
 import { applianceId, billKey, loadActiveBillKey, loadAppliances, loadBills, saveActiveBillKey, saveAppliances, saveBill, type Appliance, type SavedBill } from './storage'
@@ -69,7 +69,7 @@ export function App() {
     if (!speechSupported) { setStage({ name: 'error', message: S.noSpeech }); return }
     const s = listen('ur-PK', setPartial,
       'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.',
-      12_000)
+      15_000)
     session.current = s
     setListening(true)
     void s.done.then((out) => {
@@ -132,7 +132,8 @@ export function App() {
         break
       case 'bill': {
         const b = stage.saved.bill
-        speak(`${S.yourBill} — ${b.amount_due_pkr ?? ''} ${S.rupees} — ${S.dueDate} ${b.due_date ?? ''}`)
+        const name = String(stage.saved.data?.customer_name ?? '')
+        speak(`${name ? `${name} — ` : ''}${S.yourBill} — ${b.amount_due_pkr ?? ''} ${S.rupees} — ${S.dueDate} ${b.due_date ?? ''}${b.payable_after_due_pkr != null ? ` — ${S.afterDueLabel} ${b.payable_after_due_pkr}` : ''}`)
         break
       }
       case 'error':
@@ -169,28 +170,18 @@ export function App() {
         {bills.map((b) => <button key={`${b.refNumber}-${b.bill.month}`} type="button" className="saved-item"
           onClick={() => { setActiveBill(billKey(b)); saveActiveBillKey(billKey(b)); setStage({ name: 'bill', saved: b }) }}>
           <strong>{b.bill.month ?? '—'}</strong>
+          {b.data?.customer_name ? <em className="saved-name">{String(b.data.customer_name)}</em> : null}
           <span>{b.bill.amount_due_pkr != null ? `${b.bill.amount_due_pkr} ${S.rupees}` : ''}</span>
           <small dir="ltr">{formatRef(b.refNumber)}</small>
         </button>)}
       </section>}
     </>}
 
-    {tab === 'bill' && stage.name === 'confirm' && <section className="card">
-      <h2>{S.isThisRight}</h2>
-      <div className="ref-big" dir="ltr">{formatRef(stage.digits)}</div>
-      {stage.digits.length !== 14 && <p className="warn">⚠ {stage.digits.length}/14</p>}
-      <div className="ru">
-        <span>{S.ruralUrban}</span>
-        {(['U', 'R'] as const).map((r) => <button key={r} type="button" dir="ltr"
-          className={`ru-opt${stage.ru === r ? ' is-on' : ''}`}
-          onClick={() => setStage({ name: 'confirm', digits: stage.digits, ru: r })}>{r}</button>)}
-      </div>
-      <div className="actions">
-        <button type="button" className="primary" disabled={stage.digits.length !== 14}
-          onClick={() => void fetchBill(stage.digits, stage.ru)}>{S.confirmFetch}</button>
-        <button type="button" className="ghost" onClick={() => setStage({ name: 'home' })}>{S.sayAgain}</button>
-      </div>
-    </section>}
+    {tab === 'bill' && stage.name === 'confirm' && <ConfirmView digits={stage.digits} ru={stage.ru}
+      onDigits={(d) => setStage({ name: 'confirm', digits: d, ru: stage.ru })}
+      onRu={(r) => setStage({ name: 'confirm', digits: stage.digits, ru: r })}
+      onConfirm={() => void fetchBill(stage.digits, stage.ru)}
+      onCancel={() => setStage({ name: 'home' })}/>}
 
     {tab === 'bill' && stage.name === 'fetching' && <section className="card center">
       <div className="spinner" aria-hidden="true"/>
@@ -204,7 +195,7 @@ export function App() {
       onSubmit={(answer) => void fetchBill(stage.digits, stage.ru, stage.sessionId, answer)}
       onCancel={() => setStage({ name: 'home' })}/>}
 
-    {tab === 'bill' && stage.name === 'bill' && <BillView saved={stage.saved} bills={bills}
+    {tab === 'bill' && stage.name === 'bill' && <BillView saved={stage.saved} bills={bills} appliances={appliances}
       onBack={() => setStage({ name: 'home' })}/>}
 
     {tab === 'bill' && stage.name === 'error' && <section className="card center">
@@ -226,6 +217,61 @@ export function App() {
           onClick={() => setTab(t)}>{TABS[t]}</button>)}
     </nav>
   </div>
+}
+
+/** Confirm by voice or tap — "haan/theek hai" fetches, "nahi/wapas" repeats,
+ *  and saying new digits replaces the number outright. */
+function ConfirmView({ digits, ru, onDigits, onRu, onConfirm, onCancel }: {
+  digits: string; ru: 'U' | 'R';
+  onDigits: (d: string) => void; onRu: (r: 'U' | 'R') => void;
+  onConfirm: () => void; onCancel: () => void
+}) {
+  const [hearing, setHearing] = useState(false)
+  const [micErr, setMicErr] = useState('')
+  const session = useRef<SpeechSession | null>(null)
+
+  const toggleMic = useCallback(() => {
+    if (hearing) { session.current?.stop(); setHearing(false); return }
+    if (!speechSupported) return
+    const s = listen('ur-PK', () => {},
+      'The speaker confirms a number: "haan" or "theek hai" means yes, "nahi" means no, "wapas" means go back — or they repeat the 14-digit reference number.',
+      8_000)
+    session.current = s
+    setHearing(true)
+    setMicErr('')
+    void s.done.then((out) => {
+      setHearing(false)
+      const t = out.text.trim()
+      if (!t) { setMicErr(S.micErrors[out.error ?? 'heard-nothing']); return }
+      const d = digitsOf(t)
+      if (d.length >= 10) { onDigits(d); return }
+      const intent = intentOf(t)
+      if (intent === 'yes') onConfirm()
+      else if (intent === 'no' || intent === 'back') onCancel()
+      else setMicErr(S.micErrors['heard-nothing'])
+    })
+  }, [hearing, onDigits, onConfirm, onCancel])
+
+  return <section className="card">
+    <h2>{S.isThisRight}</h2>
+    <div className="ref-big" dir="ltr">{formatRef(digits)}</div>
+    {digits.length !== 14 && <p className="warn">⚠ {digits.length}/14</p>}
+    <div className="ru">
+      <span>{S.ruralUrban}</span>
+      {(['U', 'R'] as const).map((r) => <button key={r} type="button" dir="ltr"
+        className={`ru-opt${ru === r ? ' is-on' : ''}`}
+        onClick={() => onRu(r)}>{r}</button>)}
+    </div>
+    {micErr && <p className="warn">{micErr}</p>}
+    <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={toggleMic}>
+      {hearing ? '◼' : '🎙'} {hearing ? S.listening : '"ہاں" / "نہیں" بولیے'}
+    </button>
+    <div className="actions">
+      <button type="button" className="primary" disabled={digits.length !== 14}
+        onClick={onConfirm}>{S.confirmFetch}</button>
+      <button type="button" className="ghost" onClick={onCancel}>{S.sayAgain}</button>
+    </div>
+  </section>
 }
 
 function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
@@ -288,22 +334,96 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
   </section>
 }
 
-function BillView({ saved, bills, onBack }: { saved: SavedBill; bills: SavedBill[]; onBack: () => void }) {
+/** What the assistant is allowed to know — the extracted bill plus this
+ *  meter's appliance estimates. Nothing else is sent. */
+function billContext(saved: SavedBill, appliances: Appliance[]): Record<string, unknown> {
+  const d = saved.data ?? {}
+  const pick = (k: string) => (k in d ? { [k]: d[k] } : {})
+  return {
+    bill: saved.bill,
+    printed: {
+      ...pick('customer_name'), ...pick('bill_month'), ...pick('billed_units_kwh'),
+      ...pick('payable_by_due_date_pkr'), ...pick('payable_after_due_date_pkr'),
+      ...pick('due_date'), ...pick('arrears_pkr'), ...pick('fpa_pkr'),
+      ...pick('taxes_pkr'), ...pick('tariff'), ...pick('consumer_category'),
+      ...pick('sanctioned_load_kw'), ...pick('connection_status'),
+    },
+    appliances_monthly_estimate_kwh: appliances
+      .filter((a) => a.refNumber === saved.refNumber && a.watts != null)
+      .map((a) => ({ name: a.en, qty: a.qty, watts: a.watts,
+        hours_per_day: a.hoursPerDay, est_kwh_per_month: applianceKwh(a) })),
+  }
+}
+
+function BillView({ saved, bills, appliances, onBack }: {
+  saved: SavedBill; bills: SavedBill[]; appliances: Appliance[]; onBack: () => void
+}) {
   const { bill } = saved
+  const name = String(saved.data?.customer_name ?? '')
   const money = (v: number | null) => v != null ? `${v.toLocaleString('en-PK')} ${S.rupees}` : '—'
   // Forecast-lite (M8): a range over this meter's past amounts — never a promise.
   const history = bills
     .filter((b) => b.refNumber === saved.refNumber && b.bill.amount_due_pkr != null)
     .map((b) => b.bill.amount_due_pkr!)
   const forecast = history.length >= 2 ? [Math.min(...history), Math.max(...history)] : null
+
+  const [hearing, setHearing] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [askErr, setAskErr] = useState('')
+  const askSession = useRef<SpeechSession | null>(null)
+
+  const ask = useCallback(async (q: string) => {
+    setAsking(true); setAnswer(''); setAskErr('')
+    try {
+      const r = await askVoice(q, billContext(saved, appliances))
+      setAnswer(r.answer)
+      speak(r.answer)
+    } catch (e) {
+      setAskErr(S.errors[(e as ApiError).code] ?? S.errors.generic)
+    } finally {
+      setAsking(false)
+    }
+  }, [saved, appliances])
+
+  const toggleAskMic = useCallback(() => {
+    if (hearing) { askSession.current?.stop(); setHearing(false); return }
+    if (!speechSupported || asking) return
+    const s = listen('ur-PK', () => {},
+      'The customer asks a short question about their own electricity bill in Urdu or English — e.g. "bill itna zyada kyun aaya", "due date kya hai", "kitne units hain".',
+      10_000)
+    askSession.current = s
+    setHearing(true)
+    void s.done.then((out) => {
+      setHearing(false)
+      const q = out.text.trim()
+      if (q) { setQuestion(q); void ask(q) }
+      else setAskErr(S.micErrors[out.error ?? 'heard-nothing'])
+    })
+  }, [hearing, asking, ask])
+
   return <section className="card">
     <h2>{S.yourBill} — {bill.month ?? ''}</h2>
+    {name && <p className="bill-name" dir="ltr">{name}</p>}
     <div className="bignum"><span className="bignum-label">{S.amount}</span><span className="bignum-value">{money(bill.amount_due_pkr)}</span></div>
     <div className="bignum"><span className="bignum-label">{S.dueDate}</span><span className="bignum-value" dir="ltr">{bill.due_date ?? '—'}</span></div>
     <div className="bignum"><span className="bignum-label">{S.units}</span><span className="bignum-value" dir="ltr">{bill.units_kwh ?? '—'}</span></div>
-    {bill.payable_after_due_pkr != null && bill.due_date &&
-      <p className="warn">{S.afterDue(money(bill.payable_after_due_pkr).replace(` ${S.rupees}`, ''), bill.due_date)}</p>}
+    {bill.payable_after_due_pkr != null &&
+      <div className="bignum"><span className="bignum-label">{S.afterDueLabel}</span><span className="bignum-value warn-val">{money(bill.payable_after_due_pkr)}</span></div>}
     {forecast && <p className="hint">{S.forecast(forecast[0], forecast[1])}</p>}
+
+    <div className="ask">
+      <p className="hint">{S.askHint}</p>
+      <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={toggleAskMic} disabled={asking}>
+        {hearing ? '◼' : '🎙'} {hearing ? S.listening : asking ? S.askThinking : S.askCta}
+      </button>
+      {asking && <div className="spinner small" aria-hidden="true"/>}
+      {question && <p className="hint" dir="auto">“{question}”</p>}
+      {answer && <p className="answer" dir="auto">{answer}</p>}
+      {askErr && <p className="warn">{askErr}</p>}
+    </div>
+
     <p className="hint">{S.savedOffline}</p>
     <div className="actions"><button type="button" className="primary" onClick={onBack}>{S.back}</button></div>
   </section>

@@ -97,6 +97,34 @@ const SMALL_WORDS: Record<string, number> = {
   ghanta: -1, ghante: -1, hour: -1, hours: -1,
 }
 
+/** Voice commands for taps — "haan" / "nahi" / "wapas" replace buttons. */
+export type VoiceIntent = 'yes' | 'no' | 'back' | null
+
+const YES_WORDS = new Set([
+  'haan', 'han', 'hanji', 'jee', 'ji', 'bilkul', 'theek', 'thik', 'sahi', 'sahee',
+  'yes', 'yeah', 'yep', 'ok', 'okay', 'confirm', 'correct', 'right',
+  'ہاں', 'هاں', 'جی', 'ٹھیک', 'صحیح', 'بالکل',
+])
+const NO_WORDS = new Set([
+  'nahi', 'nai', 'nay', 'nahin', 'na', 'galat', 'ghalat', 'no', 'nope', 'wrong',
+  'نہیں', 'نہی', 'غلط', 'نا',
+])
+const BACK_WORDS = new Set([
+  'wapas', 'waps', 'peechay', 'pichay', 'peeche', 'back', 'cancel', 'chhodo', 'chodo', 'ruko', 'stop',
+  'واپس', 'پیچھے', 'چھوڑو', 'رکو',
+])
+
+/** First intent word wins — "haan theek hai" → yes, "nahi wapas" → no. */
+export function intentOf(transcript: string): VoiceIntent {
+  for (const word of transcript.toLowerCase().split(/[\s,.;:،۔!؟?]+/)) {
+    if (!word) continue
+    if (YES_WORDS.has(word)) return 'yes'
+    if (NO_WORDS.has(word)) return 'no'
+    if (BACK_WORDS.has(word)) return 'back'
+  }
+  return null
+}
+
 /** "das ghante" / "دس گھنٹے" / "8 hours" / "8" → 8. null when no number heard. */
 export function smallNumberOf(transcript: string): number | null {
   for (const word of transcript.toLowerCase().split(/[\s,.;:،۔]+/)) {

@@ -135,3 +135,21 @@ export async function ttsAudio(text: string): Promise<Blob | null> {
   }
   return res.ok ? res.blob() : null
 }
+
+/** Voice Q&A (M7) — the assistant answers strictly from the given context. */
+export async function askVoice(question: string, context: Record<string, unknown>): Promise<{ answer: string; knows: boolean }> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/voice/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, context }),
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch {
+    throw { code: 'offline', detail: '' } as ApiError
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
+  return body as { answer: string; knows: boolean }
+}

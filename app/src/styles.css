@@ -173,3 +173,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .tip-list { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
 .tip-row { padding: 14px; background: var(--accent-soft); border-radius: 14px; }
 .tip-text { margin: 0 0 6px; font-size: 16px; line-height: 1.7; }
+
+/* Bill name + voice Q&A */
+.bill-name { margin: -8px 0 14px; text-align: center; font-size: 17px; font-weight: 700; color: var(--muted); letter-spacing: .5px; }
+.warn-val { color: var(--danger); }
+.saved-name { font-style: normal; color: var(--muted); font-size: 13px; }
+.ask { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
+.ask .mini-mic { margin-top: 8px; }
+.ask .spinner { margin: 10px auto 0; }
+.answer { margin-top: 10px; font-size: 17px; line-height: 1.8; text-align: start; background: var(--accent-soft); padding: 12px 14px; border-radius: 12px; }

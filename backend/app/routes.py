@@ -425,3 +425,72 @@ def voice_tts(body: TtsBody, request: Request):
     except Exception as exc:
         logger.warning("tts failed: %s", type(exc).__name__)
         return _refusal(502, "tts_failed", "Voice output could not be made. Please try again.")
+
+
+# ---------------------------------------------------------------- voice → ask (M7)
+#
+# "Bill itna zyada kyun aaya?" answered ONLY from the customer's own extracted
+# bill data and stored appliance estimates — the answer names the numbers it
+# used and says "ye bill par nahi likha" when the data doesn't say.
+
+ASK_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "answer": {"type": "string", "description": "Simple spoken Urdu, at most 3 sentences."},
+        "knows": {"type": "boolean", "description": "True when DATA answered the question."},
+    },
+    "required": ["answer", "knows"],
+}
+
+ASK_INSTRUCTIONS = """You are Bijli Sathi, a helpful assistant answering an ordinary Pakistani electricity customer's question about THEIR OWN bill and appliances. DATA is the extracted bill JSON plus the appliance estimates stored on their phone — it is the ONLY source of truth.
+
+Rules:
+- Answer in simple spoken Urdu written in Urdu script (اردو رسم الخط) — the customer may not read English. At most 3 sentences. Numbers and dates may stay in digits.
+- Use only numbers present in DATA and name the numbers you used ("aapka bill 4212 roopay hai jismein 74 units hain").
+- If the answer is not in DATA, say so plainly — "ye bill par nahi likha" — and set knows=false. Never invent a number.
+- No financial or legal advice beyond explaining the bill fields."""
+
+
+class AskBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, max_length=300)
+    context: dict = Field(default_factory=dict)
+
+
+@router.post("/voice/ask")
+def ask_bill(body: AskBody, request: Request):
+    ip = request.client.host if request.client else "unknown"
+    if (retry := _ratelimit.attempt(ip)) is not None:
+        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+                        headers={"Retry-After": str(int(retry))})
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return _refusal(503, "ask_disabled", "The assistant is not available right now.")
+
+    try:
+        context_text = json.dumps(body.context, ensure_ascii=False)[:4_000]
+        client = OpenAI(api_key=api_key)
+        response = client.responses.create(
+            model=os.getenv("OPENAI_MODEL", "gpt-6-luna").strip() or "gpt-6-luna",
+            input=[{
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": f'QUESTION: """{body.question}"""'},
+                    {"type": "input_text", "text": f"DATA:\n{context_text}"},
+                    {"type": "input_text", "text": ASK_INSTRUCTIONS},
+                ],
+            }],
+            text={"format": {"type": "json_schema", "name": "bill_answer",
+                             "strict": True, "schema": ASK_SCHEMA}},
+            max_output_tokens=2_000,
+        )
+        data = json.loads(getattr(response, "output_text", "") or "")
+        if not isinstance(data, dict) or not isinstance(data.get("answer"), str):
+            raise ValueError("bad shape")
+        return {"answer": data["answer"][:800], "knows": bool(data.get("knows"))}
+    except Exception as exc:
+        logger.warning("ask failed: %s", type(exc).__name__)
+        return _refusal(502, "ask_failed", "The assistant could not answer. Please try again.")
