@@ -61,6 +61,8 @@ export const S = {
   askThinking: 'جواب سوچ رہا ہوں…',
   askHint: 'مثلاً: "بل کتنا ہے؟"، "آخری تاریخ کب ہے؟"، "یونٹس کتنے ہیں؟"',
   askNone: 'ابھی بل کھولیے — تب اس کے بارے میں پوچھ سکتے ہیں',
+  fieldUnreadable: 'واضح نہیں پڑھا جا سکا',
+  fieldMissing: 'بل پر نہیں لکھا',
 } as const
 
 export const C = {

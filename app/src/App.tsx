@@ -361,6 +361,18 @@ function BillView({ saved, bills, appliances, onBack }: {
   const { bill } = saved
   const name = String(saved.data?.customer_name ?? '')
   const money = (v: number | null) => v != null ? `${v.toLocaleString('en-PK')} ${S.rupees}` : '—'
+  // Why a printed field is empty — the extractor records each field's state.
+  const fieldState = (field: string): string | null => {
+    const src = saved.data?.field_sources
+    if (!Array.isArray(src)) return null
+    const row = src.find((r) => r && typeof r === 'object' && (r as { field?: unknown }).field === field)
+    const st = row && typeof row === 'object' ? (row as { state?: unknown }).state : null
+    return typeof st === 'string' ? st : null
+  }
+  const missingNote = (field: string) => {
+    const st = fieldState(field)
+    return st === 'unreadable' ? S.fieldUnreadable : st ? S.fieldMissing : '—'
+  }
   // Forecast-lite (M8): a range over this meter's past amounts — never a promise.
   const history = bills
     .filter((b) => b.refNumber === saved.refNumber && b.bill.amount_due_pkr != null)
@@ -408,7 +420,7 @@ function BillView({ saved, bills, appliances, onBack }: {
     {name && <p className="bill-name" dir="ltr">{name}</p>}
     <div className="bignum"><span className="bignum-label">{S.amount}</span><span className="bignum-value">{money(bill.amount_due_pkr)}</span></div>
     <div className="bignum"><span className="bignum-label">{S.dueDate}</span><span className="bignum-value" dir="ltr">{bill.due_date ?? '—'}</span></div>
-    <div className="bignum"><span className="bignum-label">{S.units}</span><span className="bignum-value" dir="ltr">{bill.units_kwh ?? '—'}</span></div>
+    <div className="bignum"><span className="bignum-label">{S.units}</span><span className="bignum-value" dir="ltr">{bill.units_kwh ?? missingNote('billed_units_kwh')}</span></div>
     {bill.payable_after_due_pkr != null &&
       <div className="bignum"><span className="bignum-label">{S.afterDueLabel}</span><span className="bignum-value warn-val">{money(bill.payable_after_due_pkr)}</span></div>}
     {forecast && <p className="hint">{S.forecast(forecast[0], forecast[1])}</p>}
