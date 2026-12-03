@@ -46,7 +46,8 @@ export function App() {
   const toggleMic = useCallback(() => {
     if (listening) { session.current?.stop(); setListening(false); return }
     if (!speechSupported) { setStage({ name: 'error', message: S.noSpeech }); return }
-    const s = listen('ur-PK', setPartial)
+    const s = listen('ur-PK', setPartial,
+      'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.')
     session.current = s
     setListening(true)
     void s.done.then((text) => { setListening(false); if (text.trim()) toConfirm(text); else setStage({ name: 'error', message: S.heardNothing }) })
@@ -209,7 +210,8 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
   const toggleMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported || busy) return
-    const s = listen('en-US', (text) => setCode(captchaCharsOf(text)))
+    const s = listen('en-US', (text) => setCode(captchaCharsOf(text)),
+      'The speaker spells out a six character captcha code as letter names and digits, like "em el you three es gee".')
     session.current = s
     setHearing(true)
     void s.done.then((text) => {

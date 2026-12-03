@@ -1,15 +1,17 @@
 /** Speech input — Urdu first.
  *
  * Two engines behind one tiny interface:
- *  - Native Android (Capacitor): the device's SpeechRecognizer via
- *    @capacitor-community/speech-recognition — this is what the APK uses.
+ *  - Native Android (Capacitor): records a clip with MediaRecorder and sends
+ *    it to the backend's Whisper transcription — far more reliable on Urdu
+ *    and spelled letters than the device's SpeechRecognizer.
  *  - Browser (dev machines): the Web Speech API, where Chrome offers it.
  *
  * `done` resolves with the full transcript when the session ends — either the
- * user taps the mic again (our designed UX) or the engine ends on its own.
+ * user taps the mic again (our designed UX) or the safety timeout fires.
  */
 import { Capacitor } from '@capacitor/core'
 import { SpeechRecognition } from '@capacitor-community/speech-recognition'
+import { transcribeAudio } from './api'
 
 export interface SpeechSession {
   stop: () => void
@@ -22,8 +24,8 @@ const WebRecognition: any = (window as any).SpeechRecognition ?? (window as any)
 /** Best-known synchronous answer; native availability is re-checked in listen(). */
 export const speechSupported = isNative || Boolean(WebRecognition)
 
-export function listen(lang: string, onPartial: (text: string) => void): SpeechSession {
-  return isNative ? nativeListen(lang, onPartial) : webListen(lang, onPartial)
+export function listen(lang: string, onPartial: (text: string) => void, hint = ''): SpeechSession {
+  return isNative ? nativeListen(lang, onPartial, hint) : webListen(lang, onPartial)
 }
 
 function webListen(lang: string, onPartial: (text: string) => void): SpeechSession {
@@ -48,36 +50,39 @@ function webListen(lang: string, onPartial: (text: string) => void): SpeechSessi
   return { stop: () => rec.stop(), done }
 }
 
-function nativeListen(lang: string, onPartial: (text: string) => void): SpeechSession {
-  let latest = ''
+function nativeListen(_lang: string, onPartial: (text: string) => void, hint: string): SpeechSession {
   let resolveDone: (text: string) => void = () => {}
   let settled = false
-  let handle: { remove: () => Promise<void> } | undefined
-  const finish = () => {
+  let recorder: MediaRecorder | undefined
+  let stream: MediaStream | undefined
+  const chunks: Blob[] = []
+  const finish = (text = '') => {
     if (settled) return
     settled = true
-    void handle?.remove()
-    resolveDone(latest)
+    stream?.getTracks().forEach((t) => t.stop())
+    resolveDone(text)
   }
   const done = new Promise<string>((resolve) => { resolveDone = resolve })
 
   void (async () => {
     try {
-      const { available } = await SpeechRecognition.available()
-      if (!available) { finish(); return }
+      // Reuse the speech plugin only for the OS-level mic permission prompt.
       const perm = await SpeechRecognition.requestPermissions()
       if (perm.speechRecognition !== 'granted') { finish(); return }
-      handle = await SpeechRecognition.addListener('partialResults', (data: any) => {
-        latest = data?.matches?.[0] ?? latest
-        if (latest) onPartial(latest)
-      })
-      await SpeechRecognition.start({ language: lang, partialResults: true, popup: false, maxResults: 1 })
-      // Safety: never listen forever — Android ends on silence but cheap devices differ.
-      setTimeout(() => { void SpeechRecognition.stop(); finish() }, 30_000)
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      recorder = new MediaRecorder(stream)
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' })
+        onPartial('…')
+        void transcribeAudio(blob, hint).then(finish)
+      }
+      recorder.start()
     } catch {
       finish()
     }
   })()
 
-  return { stop: () => { void SpeechRecognition.stop(); finish() }, done }
+  setTimeout(() => { try { recorder?.stop() } catch { /* not started yet */ } }, 30_000)
+  return { stop: () => { try { recorder?.stop() } catch { finish() } }, done }
 }

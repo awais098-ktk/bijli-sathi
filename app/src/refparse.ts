@@ -63,12 +63,17 @@ const LETTER_WORDS: Record<string, string> = {
 
 export function captchaCharsOf(transcript: string): string {
   let out = ''
+  let times = 0 // "double em" → mm, "triple three" → 333
   for (const word of transcript.split(/[\s,.;:،۔]+/)) {
     if (!word) continue
     const lower = word.toLowerCase()
-    if (LETTER_WORDS[lower] !== undefined) { out += LETTER_WORDS[lower]; continue }
-    if (EN_WORDS[lower]) { out += EN_WORDS[lower]; continue }
-    for (const ch of word) if (/[a-z0-9]/i.test(ch)) out += ch
+    if (lower === 'double') { times = 2; continue }
+    if (lower === 'triple') { times = 3; continue }
+    let piece = ''
+    if (LETTER_WORDS[lower] !== undefined) piece = LETTER_WORDS[lower]
+    else if (EN_WORDS[lower]) piece = EN_WORDS[lower]
+    else { for (const ch of word) if (/[a-z0-9]/i.test(ch)) piece += ch }
+    if (times > 0) { while (times-- > 0) out += piece } else out += piece
   }
   return out
 }

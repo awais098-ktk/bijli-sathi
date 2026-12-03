@@ -68,3 +68,20 @@ export async function lookupBill(
   if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
   return body as BillPayload | CaptchaPayload
 }
+
+/** Recorded clip → text via the backend's Whisper call. '' when it can't hear. */
+export async function transcribeAudio(blob: Blob, hint: string): Promise<string> {
+  const fd = new FormData()
+  fd.append('audio', blob, 'clip.webm')
+  if (hint) fd.append('hint', hint)
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/voice/transcribe`, {
+      method: 'POST', body: fd, signal: AbortSignal.timeout(60_000),
+    })
+  } catch {
+    return ''
+  }
+  const body = await res.json().catch(() => ({}))
+  return res.ok ? (body.text ?? '') : ''
+}

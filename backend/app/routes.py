@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import os
 import re
 import threading
 import time
@@ -25,8 +26,9 @@ import uuid
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
+from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import iesco_portal, iesco_refresolve, iesco_sanitize
@@ -238,3 +240,40 @@ def _find_session(body: LookupBody, reference: str):
             start.session.close()
         return _refusal(410, "session_expired", "This try has expired. Please start again.")
     return start
+
+
+MAX_AUDIO_BYTES = 8 * 1024 * 1024
+
+
+@router.post("/voice/transcribe")
+def transcribe_voice(request: Request, audio: UploadFile = File(...), hint: str = Form(default="")):
+    """One short clip → text. Device speech-recognition is weak on Urdu and
+    spelled letters, so the app records and we transcribe server-side.
+    The clip is piped to OpenAI and discarded — nothing is stored or logged."""
+    ip = request.client.host if request.client else "unknown"
+    if (retry := _ratelimit.attempt(ip)) is not None:
+        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+                        headers={"Retry-After": str(int(retry))})
+
+    blob = audio.file.read(MAX_AUDIO_BYTES + 1)
+    if not blob:
+        return _refusal(422, "audio_empty", "No audio received.")
+    if len(blob) > MAX_AUDIO_BYTES:
+        return _refusal(422, "audio_large", "The recording is too long — keep it under a minute.")
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return _refusal(503, "transcribe_disabled", "Voice is not available right now.")
+
+    try:
+        client = OpenAI(api_key=api_key)
+        result = client.audio.transcriptions.create(
+            model=os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe"),
+            file=(audio.filename or "clip.webm", blob,
+                  audio.content_type or "application/octet-stream"),
+            prompt=(hint or "")[:400] or None,
+        )
+        return {"text": (result.text or "").strip()}
+    except Exception as exc:  # noqa: BLE001 - API errors carry request details; return a generic refusal
+        logger.warning("transcribe failed: %s", type(exc).__name__)
+        return _refusal(502, "transcribe_failed", "Voice could not be understood. Please try typing.")
