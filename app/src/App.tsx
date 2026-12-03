@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { health, isCaptcha, lookupBill, type ApiError } from './api'
 import { captchaCharsOf, digitsOf, formatRef, ruCodeOf } from './refparse'
+import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
 import { loadBills, saveBill, type SavedBill } from './storage'
 import { C, S } from './strings'
@@ -59,7 +60,13 @@ export function App() {
     setStage({ name: 'confirm', digits, ru: 'U' })
   }, [typed])
 
+  // One lookup at a time — a second submit (mic auto-send + tap, double-tap)
+  // would pop the parked session and flash a bogus "session expired" error.
+  const inFlight = useRef(false)
+
   const fetchBill = useCallback(async (digits: string, ru: 'U' | 'R', sessionId?: string, captchaAnswer?: string) => {
+    if (inFlight.current) return
+    inFlight.current = true
     if (!sessionId) setStage({ name: 'fetching', digits, ru })
     try {
       const payload = await lookupBill(digits, ru, sessionId, captchaAnswer)
@@ -76,8 +83,33 @@ export function App() {
     } catch (err) {
       const e = err as ApiError
       setStage({ name: 'error', message: S.errors[e.code] ?? e.detail ?? S.errors.generic })
+    } finally {
+      inFlight.current = false
     }
   }, [])
+
+  // The app talks — announce each screen change in Urdu.
+  useEffect(() => {
+    switch (stage.name) {
+      case 'home':
+        speak(S.micCta)
+        break
+      case 'confirm':
+        speak(`${S.isThisRight} ${stage.digits.split('').join(' ')}`)
+        break
+      case 'captcha':
+        speak(C.title)
+        break
+      case 'bill': {
+        const b = stage.saved.bill
+        speak(`${S.yourBill} — ${b.amount_due_pkr ?? ''} ${S.rupees} — ${S.dueDate} ${b.due_date ?? ''}`)
+        break
+      }
+      case 'error':
+        speak(stage.message)
+        break
+    }
+  }, [stage])
 
   return <div className="app">
     <header className="top">
@@ -160,20 +192,32 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
 }) {
   const [code, setCode] = useState('')
   const [hearing, setHearing] = useState(false)
+  const [busy, setBusy] = useState(false)
   const session = useRef<SpeechSession | null>(null)
+
+  // A new image means the previous submit finished (and failed) — unlock.
+  useEffect(() => setBusy(false), [image])
+
+  const submit = useCallback((answer: string) => {
+    if (busy || answer.trim().length < 4) return
+    session.current?.stop()
+    setHearing(false)
+    setBusy(true)
+    onSubmit(answer.trim())
+  }, [busy, onSubmit])
 
   const toggleMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
-    if (!speechSupported) return
+    if (!speechSupported || busy) return
     const s = listen('en-US', (text) => setCode(captchaCharsOf(text)))
     session.current = s
     setHearing(true)
     void s.done.then((text) => {
       setHearing(false)
       const chars = captchaCharsOf(text)
-      if (chars.length >= 4) onSubmit(chars)
+      if (chars.length >= 4) submit(chars)
     })
-  }, [hearing, onSubmit])
+  }, [hearing, busy, submit])
 
   return <section className="card center">
     <h2>{C.title}</h2>
@@ -181,13 +225,14 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
     {resolved && <p className="hint">{S.refUpdated} <bdi dir="ltr">{formatRef(resolved)}</bdi></p>}
     <p className="hint">{C.hint}</p>
     {retry && <p className="warn">{C.wrong}</p>}
+    {busy && <div className="spinner small" aria-hidden="true"/>}
     <div className="typed-row">
       <input dir="ltr" inputMode="text" maxLength={8} autoComplete="off" placeholder={C.placeholder}
-        value={code} onChange={(e) => setCode(e.currentTarget.value)}
-        onKeyDown={(e) => e.key === 'Enter' && code.length >= 4 && onSubmit(code)}/>
-      <button type="button" onClick={() => onSubmit(code)} disabled={code.length < 4}>{C.submit}</button>
+        value={code} onChange={(e) => setCode(e.currentTarget.value)} disabled={busy}
+        onKeyDown={(e) => e.key === 'Enter' && submit(code)}/>
+      <button type="button" onClick={() => submit(code)} disabled={busy || code.length < 4}>{C.submit}</button>
     </div>
-    <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={toggleMic}>
+    <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={toggleMic} disabled={busy}>
       {hearing ? '◼' : '🎙'} {hearing ? S.listening : 'بولیے'}
     </button>
     <div className="actions">
