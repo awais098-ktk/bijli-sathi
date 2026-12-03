@@ -32,8 +32,13 @@ const openMic = () => navigator.mediaDevices.getUserMedia({ audio: true })
 /** Best-known synchronous answer; the native path re-checks at record time. */
 export const speechSupported = isNative || Boolean(WebRecognition)
 
-export function listen(lang: string, onPartial: (text: string) => void, hint = ''): SpeechSession {
-  return isNative ? nativeListen(onPartial, hint) : webListen(lang, onPartial)
+export function listen(
+  lang: string,
+  onPartial: (text: string) => void,
+  hint = '',
+  autoStopMs = 30_000,
+): SpeechSession {
+  return isNative ? nativeListen(onPartial, hint, autoStopMs) : webListen(lang, onPartial)
 }
 
 function webListen(lang: string, onPartial: (text: string) => void): SpeechSession {
@@ -61,7 +66,7 @@ function webListen(lang: string, onPartial: (text: string) => void): SpeechSessi
   return { stop: () => rec.stop(), done }
 }
 
-function nativeListen(onPartial: (text: string) => void, hint: string): SpeechSession {
+function nativeListen(onPartial: (text: string) => void, hint: string, autoStopMs: number): SpeechSession {
   let resolveDone: (o: MicOutcome) => void = () => {}
   let settled = false
   let recorder: MediaRecorder | undefined
@@ -108,7 +113,9 @@ function nativeListen(onPartial: (text: string) => void, hint: string): SpeechSe
     }
   })()
 
-  setTimeout(() => { try { recorder?.stop() } catch { /* not started yet */ } }, 30_000)
+  // One tap, one phrase: stop on our own after the expected utterance length —
+  // users shouldn't have to tap again before the code/digits get processed.
+  setTimeout(() => { try { recorder?.stop() } catch { /* not started yet */ } }, autoStopMs)
   return {
     stop: () => {
       if (recorder && recorder.state !== 'inactive') {

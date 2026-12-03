@@ -75,5 +75,5 @@ export function captchaCharsOf(transcript: string): string {
     else { for (const ch of word) if (/[a-z0-9]/i.test(ch)) piece += ch }
     if (times > 0) { while (times-- > 0) out += piece } else out += piece
   }
-  return out
+  return out.toUpperCase()
 }

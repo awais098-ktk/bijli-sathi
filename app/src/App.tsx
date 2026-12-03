@@ -47,7 +47,8 @@ export function App() {
     if (listening) { session.current?.stop(); setListening(false); return }
     if (!speechSupported) { setStage({ name: 'error', message: S.noSpeech }); return }
     const s = listen('ur-PK', setPartial,
-      'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.')
+      'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.',
+      12_000)
     session.current = s
     setListening(true)
     void s.done.then((out) => {
@@ -216,7 +217,8 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported || busy) return
     const s = listen('en-US', (text) => setCode(captchaCharsOf(text)),
-      'The speaker spells out a six character captcha code as letter names and digits, like "em el you three es gee".')
+      'The speaker spells out a six character captcha code as letter names and digits, like "em el you three es gee".',
+      7_000)
     session.current = s
     setHearing(true)
     void s.done.then((out) => {
@@ -237,7 +239,7 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
     {busy && <div className="spinner small" aria-hidden="true"/>}
     <div className="typed-row">
       <input dir="ltr" inputMode="text" maxLength={8} autoComplete="off" placeholder={C.placeholder}
-        value={code} onChange={(e) => setCode(e.currentTarget.value)} disabled={busy}
+        value={code} onChange={(e) => setCode(e.currentTarget.value.toUpperCase())} disabled={busy}
         onKeyDown={(e) => e.key === 'Enter' && submit(code)}/>
       <button type="button" onClick={() => submit(code)} disabled={busy || code.length < 4}>{C.submit}</button>
     </div>
