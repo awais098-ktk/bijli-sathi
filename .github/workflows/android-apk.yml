@@ -68,3 +68,41 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: app/android/app/build/outputs/apk/debug/app-debug.apk
+
+  # The same build as a web app on GitHub Pages — laptop/browser testing
+  # without installing the APK. Mic uses the browser's speech API; typing
+  # always works. Enable once: repo Settings → Pages → Source = GitHub Actions.
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Build web app
+        working-directory: app
+        env:
+          VITE_API_BASE: ${{ vars.BACKEND_URL }}
+        run: npm ci && npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/dist
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
