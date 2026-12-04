@@ -1152,6 +1152,76 @@ def repair_bill_fields(text: str, fields: list[str]) -> dict:
     return {f: v for f, v in found.items() if f in wanted and v is not None}
 
 
+# Deterministic checks that catch the vision model's common misreads — column
+# drift in the history table (bill amounts read into the units column) and a
+# number copied into the wrong box (the GST box repeating the meter number).
+def suspect_bill_fields(data: dict) -> list[str]:
+    suspects: list[str] = []
+    history = [r for r in (data.get("bill_history_rows") or []) if isinstance(r, dict)]
+    current = data.get("billed_units_kwh")
+    if isinstance(current, (int, float)) and current > 0:
+        if any(
+            isinstance(r.get("units_kwh"), (int, float)) and abs(r["units_kwh"]) > current * 8
+            for r in history
+        ):
+            suspects.append("bill_history_rows")
+    gst, meter = data.get("utility_gst_number"), data.get("meter_number")
+    if gst and meter and gst == meter:
+        suspects.append("utility_gst_number")
+    return suspects
+
+
+_VERIFY_INSTRUCTIONS = """Re-check this electricity bill image for ONLY the requested fields — an earlier pass may have misread them.
+
+For bill_history_rows: the history table has Month, Units, Bill (Rs.) and Payment (Rs.) columns. Read every cell from its own column — never let a column's value drift into the next field. The Units figure is electricity consumption, usually tens-to-thousands, while the Bill amount is rupees; if a "units" figure looks like a rupee amount it is in the wrong column.
+
+For utility_gst_number: the company's own GST / sales-tax registration printed in the bill header — never the meter number or consumer number.
+
+Return each field's printed value, or null/empty when it is genuinely not printed or is unreadable."""
+
+
+def verify_bill_file(file_path: Path, fields: list[str], current: dict) -> dict:
+    """A focused second read of the file for fields flagged by suspect_bill_fields.
+    Returns only the fields it resolved (non-null)."""
+    wanted = [f for f in fields if f in ("bill_history_rows", "utility_gst_number")]
+    if not wanted:
+        return {}
+    api_key, model = _openai_settings()
+    client = OpenAI(api_key=api_key)
+
+    suffix = file_path.suffix.lower()
+    mime = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}[suffix]
+    file_block: dict = {"type": "input_file", "filename": f"bill{suffix}",
+                        "file_data": "data:" + mime + ";base64," + base64.b64encode(file_path.read_bytes()).decode()}
+
+    props: dict = {}
+    for f in wanted:
+        props[f] = {"type": "array", "items": history_row_schema} if f == "bill_history_rows" else {"type": ["string", "null"]}
+    response = client.responses.create(
+        model=model,
+        input=[{
+            "role": "user",
+            "content": [
+                file_block,
+                {"type": "input_text", "text": f'FIELDS TO VERIFY: {", ".join(wanted)}\n\nEARLIER READ (may be wrong):\n{json.dumps({f: current.get(f) for f in wanted}, ensure_ascii=False)}'},
+                {"type": "input_text", "text": _VERIFY_INSTRUCTIONS},
+            ],
+        }],
+        text={"format": {"type": "json_schema", "name": "iesco_field_verify", "strict": True,
+                         "schema": {"type": "object", "additionalProperties": False, "required": wanted,
+                                    "properties": props}}},
+        max_output_tokens=8_000,
+    )
+    out = getattr(response, "output_text", "") or ""
+    if not out.strip():
+        return {}
+    try:
+        found = json.loads(out)
+    except json.JSONDecodeError:
+        return {}
+    return {f: v for f, v in found.items() if f in wanted and v}
+
+
 def extract_bill_file(file_path: Path) -> dict:
     """Extract structured bill data from PDF, JPG, JPEG or PNG."""
 

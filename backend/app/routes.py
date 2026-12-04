@@ -35,7 +35,7 @@ from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import iesco_portal, iesco_refresolve, iesco_sanitize
-from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, extract_bill_file, extract_bill_text, repair_bill_fields
+from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, extract_bill_file, extract_bill_text, repair_bill_fields, suspect_bill_fields, verify_bill_file
 
 logger = logging.getLogger(__name__)
 
@@ -291,6 +291,15 @@ async def photo_bill(request: Request, file: UploadFile = File(...)):
         if all((result.get("data") or {}).get(f) is None for f in REPAIRABLE_FIELDS):
             # Nothing readable at all — one retry of the same file before giving up.
             result = extract_bill_file(path)
+        # Vision misreads the checks can catch (history columns drifted, a number
+        # in the wrong box) get one focused re-read of the same file.
+        data = result.get("data") or {}
+        suspects = suspect_bill_fields(data)
+        if suspects:
+            try:
+                data.update(verify_bill_file(path, suspects, data))
+            except Exception:
+                logger.exception("Photo bill field verify failed")
     except BillExtractionError as exc:
         return _refusal(502, "extraction_failed", str(exc))
     except Exception:

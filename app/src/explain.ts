@@ -199,11 +199,15 @@ export function explainBill(saved: SavedBill): ExplainRow[] {
   })
 
   // ---- پچھلے مہینوں کا ریکارڈ ----
+  const curUnits = typeof d.billed_units_kwh === 'number' ? d.billed_units_kwh : null
   list(d.bill_history_rows).slice(0, 8).forEach((h) => {
     const units = num(h.units_kwh), amt = num(h.bill_amount_pkr)
     const value = [units && `${units} یونٹ`, amt && `${amt} روپے`,
       txt(h.status)].filter(Boolean).join(' · ')
-    push(txt(h.month) ?? 'پچھلا مہینہ', value || null, 'پچھلے مہینوں کا ریکارڈ')
+    // Units wildly above this month's — likely a photo misread, say so honestly.
+    const suspect = curUnits && typeof h.units_kwh === 'number' && Math.abs(h.units_kwh) > curUnits * 8
+    push(txt(h.month) ?? 'پچھلا مہینہ', value || null,
+      suspect ? 'شاید تصویر سے غلط پڑھی گئی — تصویر صاف لے کر دوبارہ بھیجیے' : 'پچھلے مہینوں کا ریکارڈ')
   })
 
   // ---- چارجز کی فہرست — جیسے بل پر چھپی ہے ----
