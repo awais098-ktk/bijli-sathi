@@ -14,6 +14,7 @@ export interface BillPayload {
     issue_date: string | null
   }
   data: Record<string, unknown>
+  charge_layout?: { rows?: { label?: unknown; amount_pkr?: unknown }[] } | null
   model?: string
   /** Canonical number actually used — IESCO renumbered consumers; old numbers resolve to new ones. */
   reference_number?: string
@@ -86,6 +87,23 @@ export async function transcribeAudio(blob: Blob, hint: string): Promise<string 
   if (!res.ok) return null
   const body = await res.json().catch(() => ({}))
   return body.text ?? ''
+}
+
+/** A photo/scan/PDF of a paper bill → same bill payload as the online lookup. */
+export async function uploadBillPhoto(file: File): Promise<BillPayload> {
+  const fd = new FormData()
+  fd.append('file', file, file.name || 'bill.jpg')
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/bill/photo`, {
+      method: 'POST', body: fd, signal: AbortSignal.timeout(120_000),
+    })
+  } catch {
+    throw { code: 'offline', detail: '' } as ApiError
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
+  return body as BillPayload
 }
 
 // ------------------------------------------------------- voice → appliances

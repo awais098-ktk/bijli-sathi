@@ -182,3 +182,41 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .ask .mini-mic { margin-top: 8px; }
 .ask .spinner { margin: 10px auto 0; }
 .answer { margin-top: 10px; font-size: 17px; line-height: 1.8; text-align: start; background: var(--accent-soft); padding: 12px 14px; border-radius: 12px; }
+
+/* Photo-bill fallback */
+.photo-row { margin-top: 16px; text-align: center; }
+.photo-btn {
+  display: inline-block; padding: 12px 20px; font-size: 16px; font-weight: 700;
+  border: 2px dashed var(--line); border-radius: 14px; color: var(--ink);
+  background: var(--card); cursor: pointer;
+}
+.photo-btn.is-busy { opacity: .6; pointer-events: none; }
+.photo-row .hint { margin-top: 6px; }
+
+/* Saved bill rows with nickname edit */
+.saved-row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 8px; }
+.saved-row .saved-item { flex: 1; margin-bottom: 0; }
+.nick-btn {
+  padding: 0 14px; font-size: 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); color: var(--muted); cursor: pointer;
+}
+.nick-edit { flex: 1; display: flex; gap: 8px; }
+.nick-edit input {
+  flex: 1; padding: 10px 14px; font-size: 16px; border: 2px solid var(--accent);
+  border-radius: 12px; background: var(--card); color: var(--ink);
+}
+.nick-edit button {
+  padding: 0 18px; font-size: 18px; border: none; border-radius: 12px;
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+
+/* "بل سمجھیے" explainer */
+.explain { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.explain summary { cursor: pointer; font-weight: 700; font-size: 17px; color: var(--accent); }
+.explain dl { margin: 12px 0; }
+.ex-row { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.ex-row:last-child { border-bottom: none; }
+.ex-row dt { flex: 0 0 40%; font-weight: 700; font-size: 15px; }
+.ex-row dd { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.ex-row dd small { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.explain .mini-mic { margin-top: 8px; }

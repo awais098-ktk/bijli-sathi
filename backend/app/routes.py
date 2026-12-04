@@ -21,9 +21,11 @@ import json
 import logging
 import os
 import re
+import tempfile
 import threading
 import time
 import uuid
+from pathlib import Path
 from typing import Literal
 
 import httpx
@@ -33,7 +35,7 @@ from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import iesco_portal, iesco_refresolve, iesco_sanitize
-from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, extract_bill_text, repair_bill_fields
+from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, extract_bill_file, extract_bill_text, repair_bill_fields
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +239,72 @@ def lookup_bill(body: LookupBody, request: Request):
     }
     return {"bill": bill, "data": data, "charge_layout": charge_layout, "model": result.get("model"),
             "reference_number": resolved, "resolved_reference": resolved if resolved != reference else None}
+
+
+MAX_PHOTO_BYTES = 12 * 1024 * 1024
+PHOTO_SUFFIXES = {".pdf", ".jpg", ".jpeg", ".png"}
+
+
+def _bill_payload(result: dict, data: dict, charge_layout: dict | None, reference: str | None) -> dict:
+    return {
+        "bill": {
+            "month": data.get("bill_month"),
+            "amount_due_pkr": data.get("payable_by_due_date_pkr"),
+            "due_date": data.get("due_date"),
+            "units_kwh": data.get("billed_units_kwh"),
+            "payable_after_due_pkr": data.get("payable_after_due_date_pkr"),
+            "reading_date": data.get("reading_date"),
+            "issue_date": data.get("issue_date"),
+        },
+        "data": data,
+        "charge_layout": charge_layout,
+        "model": result.get("model"),
+        "reference_number": reference,
+    }
+
+
+@router.post("/bill/photo")
+async def photo_bill(request: Request, file: UploadFile = File(...)):
+    """A photo/scan/PDF of a paper bill — the fallback when the online lookup
+    cannot help (different company, old bill, portal down). Same extraction as
+    the online path, so the bill card reads the same way."""
+    ip = request.client.host if request.client else "unknown"
+    if (retry := _ratelimit.fetch(ip)) is not None:
+        return _refusal(429, "fetch_limit", "Too many bill fetches. Please try again later.",
+                        headers={"Retry-After": str(int(retry))})
+
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in PHOTO_SUFFIXES:
+        return _refusal(422, "photo_type", "Send the bill as a JPG, PNG or PDF file.")
+    raw = await file.read()
+    if not raw:
+        return _refusal(422, "photo_empty", "The file is empty.")
+    if len(raw) > MAX_PHOTO_BYTES:
+        return _refusal(413, "photo_too_big", "The file is too large. Try a smaller photo.")
+
+    path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            tmp.write(raw)
+            path = Path(tmp.name)
+        result = extract_bill_file(path)
+        if all((result.get("data") or {}).get(f) is None for f in REPAIRABLE_FIELDS):
+            # Nothing readable at all — one retry of the same file before giving up.
+            result = extract_bill_file(path)
+    except BillExtractionError as exc:
+        return _refusal(502, "extraction_failed", str(exc))
+    except Exception:
+        logger.exception("Photo bill extraction failed unexpectedly")
+        return _refusal(502, "extraction_failed", "The bill could not be read. Please try again.")
+    finally:
+        if path is not None:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+    return _bill_payload(result, result.get("data") or {}, None,
+                         (result.get("data") or {}).get("reference_number"))
 
 
 def _find_session(body: LookupBody, reference: str):

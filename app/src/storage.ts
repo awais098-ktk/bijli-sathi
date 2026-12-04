@@ -6,6 +6,9 @@ export interface SavedBill {
   fetchedAt: string
   bill: BillPayload['bill']
   data: BillPayload['data']
+  /** Online bills only — the printed charge list; absent on photo bills and
+   *  older saves. Used by the "بل سمجھیے" explainer. */
+  layout?: BillPayload['charge_layout']
 }
 
 const KEY = 'bs_bills_v1'
@@ -21,7 +24,7 @@ export function loadBills(): SavedBill[] {
 }
 
 export function saveBill(refNumber: string, payload: BillPayload): SavedBill[] {
-  const entry: SavedBill = { refNumber, fetchedAt: new Date().toISOString(), bill: payload.bill, data: payload.data }
+  const entry: SavedBill = { refNumber, fetchedAt: new Date().toISOString(), bill: payload.bill, data: payload.data, layout: payload.charge_layout ?? undefined }
   const rest = loadBills().filter((b) => !(b.refNumber === refNumber && b.bill.month === payload.bill.month))
   const next = [entry, ...rest].slice(0, 24)
   localStorage.setItem(KEY, JSON.stringify(next))
@@ -81,4 +84,26 @@ export function loadActiveBillKey(): string | null {
 
 export function saveActiveBillKey(key: string): void {
   try { localStorage.setItem(BKEY, key) } catch { /* storage full — harmless */ }
+}
+
+// ------------------------------------------------ meter nicknames
+
+const NKEY = 'bs_nicknames_v1'
+
+export function loadNicknames(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(NKEY)
+    const map = raw ? JSON.parse(raw) : {}
+    return map && typeof map === 'object' ? map : {}
+  } catch {
+    return {}
+  }
+}
+
+export function saveNickname(refNumber: string, name: string): Record<string, string> {
+  const map = loadNicknames()
+  if (name.trim()) map[refNumber] = name.trim()
+  else delete map[refNumber]
+  try { localStorage.setItem(NKEY, JSON.stringify(map)) } catch { /* harmless */ }
+  return map
 }

@@ -1,0 +1,7 @@
+INFO:     Started server process [146848]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8100 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54424 - "POST /api/bill/photo HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:54426 - "POST /api/bill/photo HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:54428 - "GET /api/health HTTP/1.1" 200 OK

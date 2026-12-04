@@ -41,6 +41,9 @@ export const S = {
     lookup_limit: 'بہت زیادہ کوششیں ہو گئیں — کچھ دیر بعد کریں',
     fetch_limit: 'بہت زیادہ بل منگوائے گئے — کچھ دیر بعد کریں',
     extraction_failed: 'بل ملا لیکن پڑھا نہ جا سکا — دوبارہ کوشش کریں',
+    photo_type: 'بل کی تصویر JPG، PNG یا PDF میں بھیجیے',
+    photo_empty: 'فائل خالی ہے — تصویر دوبارہ لیجیے',
+    photo_too_big: 'تصویر بہت بڑی ہے — چھوٹی تصویر بھیجیے',
     offline: 'انٹرنیٹ نہیں چل رہا — کنکشن چیک کریں',
     generic: 'کوئی مسئلہ ہو گیا — دوبارہ کوشش کریں',
   } as Record<string, string>,
@@ -63,6 +66,18 @@ export const S = {
   askNone: 'ابھی بل کھولیے — تب اس کے بارے میں پوچھ سکتے ہیں',
   fieldUnreadable: 'واضح نہیں پڑھا جا سکا',
   fieldMissing: 'بل پر نہیں لکھا',
+  photoCta: '📷 بل کی تصویر سے پڑھیں',
+  photoHint: 'اُس بل کی تصویر جو آن لائن نہ ملے — JPG، PNG یا PDF',
+  photoWait: 'تصویر پڑھی جا رہی ہے — ایک منٹ لگ سکتا ہے…',
+  photoNoRef: 'تصویر سے نمبر نہیں ملا — بل الگ محفوظ ہوا',
+  nickPlaceholder: 'نام لکھیے — جیسے: گھر، دکان',
+  nickSave: '✓',
+} as const
+
+/** "بل سمجھیے" — the plain-Urdu explainer of what is printed on the bill. */
+export const EX = {
+  title: 'بل سمجھیے — ہر چیز کا مطلب',
+  speak: 'بول کر سنائیے',
 } as const
 
 export const C = {

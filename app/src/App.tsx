@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { askVoice, health, isCaptcha, lookupBill, parseVoice, type ApiError, type ParsedAppliance } from './api'
+import { askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type ParsedAppliance } from './api'
 import { matchCatalog } from './catalog'
+import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, billKey, loadActiveBillKey, loadAppliances, loadBills, saveActiveBillKey, saveAppliances, saveBill, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, loadActiveBillKey, loadAppliances, loadBills, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveNickname, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, tipsFor } from './tips'
-import { A, C, S, TABS, TP, U } from './strings'
+import { A, C, EX, S, TABS, TP, U } from './strings'
 
 type Stage =
   | { name: 'home' }
@@ -30,7 +31,15 @@ export function App() {
   // The bill "units" is about — the one the customer last opened.
   const [activeBill, setActiveBill] = useState<string | null>(loadActiveBillKey())
   const [wakeNote, setWakeNote] = useState(false)
+  const [nicks, setNicks] = useState<Record<string, string>>(loadNicknames)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoErr, setPhotoErr] = useState('')
+  const [nickEdit, setNickEdit] = useState<string | null>(null)
+  const [nickVal, setNickVal] = useState('')
   const session = useRef<SpeechSession | null>(null)
+
+  /** What to call a meter — the family nickname when set, else the ref. */
+  const meterName = useCallback((ref: string) => nicks[ref] ?? formatRef(ref), [nicks])
 
   useEffect(() => {
     const bs = loadBills()
@@ -118,6 +127,27 @@ export function App() {
     }
   }, [])
 
+  // Paper-bill fallback — photo/scan/PDF through the same extraction.
+  const uploadPhoto = useCallback(async (f: File) => {
+    setPhotoBusy(true)
+    setPhotoErr('')
+    try {
+      const payload = await uploadBillPhoto(f)
+      const ref = payload.reference_number ?? `photo-${Date.now().toString(36)}`
+      const updated = saveBill(ref, payload)
+      setBills(updated)
+      const saved = updated.find((b) => b.refNumber === ref && b.bill.month === payload.bill.month) ?? updated[0]
+      setActiveBill(billKey(saved))
+      saveActiveBillKey(billKey(saved))
+      setStage({ name: 'bill', saved })
+    } catch (err) {
+      const e = err as ApiError
+      setPhotoErr(S.errors[e.code] ?? e.detail ?? S.errors.generic)
+    } finally {
+      setPhotoBusy(false)
+    }
+  }, [])
+
   // The app talks — announce each screen change in Urdu.
   useEffect(() => {
     switch (stage.name) {
@@ -165,15 +195,47 @@ export function App() {
           <button type="button" onClick={submitTyped} disabled={!typed.trim()}>✓</button>
         </div>
       </div>
+      <div className="photo-row">
+        <label className={`photo-btn${photoBusy ? ' is-busy' : ''}`}>
+          {photoBusy ? S.photoWait : S.photoCta}
+          <input type="file" accept="image/*,application/pdf" hidden disabled={photoBusy}
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (f) void uploadPhoto(f)
+            }}/>
+        </label>
+        <p className="hint">{S.photoHint}</p>
+        {photoErr && <p className="warn">{photoErr}</p>}
+      </div>
       {bills.length > 0 && <section className="saved">
         <h2>{S.myBills}</h2>
-        {bills.map((b) => <button key={`${b.refNumber}-${b.bill.month}`} type="button" className="saved-item"
-          onClick={() => { setActiveBill(billKey(b)); saveActiveBillKey(billKey(b)); setStage({ name: 'bill', saved: b }) }}>
-          <strong>{b.bill.month ?? '—'}</strong>
-          {b.data?.customer_name ? <em className="saved-name">{String(b.data.customer_name)}</em> : null}
-          <span>{b.bill.amount_due_pkr != null ? `${b.bill.amount_due_pkr} ${S.rupees}` : ''}</span>
-          <small dir="ltr">{formatRef(b.refNumber)}</small>
-        </button>)}
+        {bills.map((b) => <div key={`${b.refNumber}-${b.bill.month}`} className="saved-row">
+          {nickEdit === b.refNumber
+            ? <div className="nick-edit">
+                <input autoFocus dir="auto" placeholder={S.nickPlaceholder} value={nickVal}
+                  onChange={(e) => setNickVal(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setNicks(saveNickname(b.refNumber, nickVal)); setNickEdit(null)
+                    }
+                  }}/>
+                <button type="button" onClick={() => {
+                  setNicks(saveNickname(b.refNumber, nickVal)); setNickEdit(null)
+                }}>{S.nickSave}</button>
+              </div>
+            : <>
+              <button type="button" className="saved-item"
+                onClick={() => { setActiveBill(billKey(b)); saveActiveBillKey(billKey(b)); setStage({ name: 'bill', saved: b }) }}>
+                <strong>{nicks[b.refNumber] ?? b.bill.month ?? '—'}</strong>
+                {b.data?.customer_name ? <em className="saved-name">{String(b.data.customer_name)}</em> : null}
+                <span>{b.bill.amount_due_pkr != null ? `${b.bill.amount_due_pkr} ${S.rupees}` : ''}</span>
+                <small dir="ltr">{nicks[b.refNumber] ? `${b.bill.month ?? ''} · ${formatRef(b.refNumber)}` : formatRef(b.refNumber)}</small>
+              </button>
+              <button type="button" className="nick-btn" aria-label="نام"
+                onClick={() => { setNickEdit(b.refNumber); setNickVal(nicks[b.refNumber] ?? '') }}>✎</button>
+            </>}
+        </div>)}
       </section>}
     </>}
 
@@ -207,9 +269,9 @@ export function App() {
     </section>}
 
     {tab === 'appliances' && <AppliancesScreen appliances={appliances} setAppliances={setAppliances}
-      bills={bills} activeBillKey={activeBill}
+      bills={bills} activeBillKey={activeBill} meterName={meterName}
       onPickBill={(key) => { setActiveBill(key); saveActiveBillKey(key) }} />}
-    {tab === 'tips' && <TipsScreen appliances={appliances} bills={bills} activeKey={activeBill} />}
+    {tab === 'tips' && <TipsScreen appliances={appliances} bills={bills} activeKey={activeBill} meterName={meterName} />}
 
     <nav className="tabs" aria-label="main">
       {(['bill', 'appliances', 'tips'] as const).map((t) =>
@@ -436,6 +498,20 @@ function BillView({ saved, bills, appliances, onBack }: {
       {askErr && <p className="warn">{askErr}</p>}
     </div>
 
+    <details className="explain">
+      <summary>{EX.title}</summary>
+      <dl>
+        {explainBill(saved).map((r, i) => <div key={i} className="ex-row">
+          <dt>{r.label}</dt>
+          <dd><strong dir="auto">{r.value}</strong>{r.meaning && <small>{r.meaning}</small>}</dd>
+        </div>)}
+      </dl>
+      <button type="button" className="mini-mic" onClick={() =>
+        speak(explainBill(saved).map((r) => r.meaning ? `${r.label}: ${r.meaning}` : `${r.label}: ${r.value}`).join('۔ '))}>
+        🔊 {EX.speak}
+      </button>
+    </details>
+
     <p className="hint">{S.savedOffline}</p>
     <div className="actions"><button type="button" className="primary" onClick={onBack}>{S.back}</button></div>
   </section>
@@ -461,9 +537,10 @@ function toAppliance(item: ParsedAppliance, refNumber: string): Appliance {
   }
 }
 
-function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, onPickBill }: {
+function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, meterName, onPickBill }: {
   appliances: Appliance[]; setAppliances: (l: Appliance[]) => void
-  bills: SavedBill[]; activeBillKey: string | null; onPickBill: (key: string) => void
+  bills: SavedBill[]; activeBillKey: string | null
+  meterName: (ref: string) => string; onPickBill: (key: string) => void
 }) {
   type AStage = 'list' | 'parsing' | 'review' | 'hours'
   const [astage, setAstage] = useState<AStage>('list')
@@ -578,7 +655,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, onP
         {bills.map((b) => <button key={billKey(b)} type="button"
           className={`bill-chip${active && billKey(b) === billKey(active) ? ' is-on' : ''}`}
           onClick={() => onPickBill(billKey(b))}>
-          {b.bill.month} <small dir="ltr">{formatRef(b.refNumber)}</small>
+          {b.bill.month} <small dir="auto">{meterName(b.refNumber)}</small>
         </button>)}
       </div>}
       {meterRef && <button type="button" className={`mic${hearing ? ' is-live' : ''}`} onClick={toggleMic}>
@@ -687,8 +764,9 @@ function UnitsSummary({ bills, appliances, activeKey }: {
 
 // ------------------------------------------------------------- tips (M6)
 
-function TipsScreen({ appliances, bills, activeKey }: {
+function TipsScreen({ appliances, bills, activeKey, meterName }: {
   appliances: Appliance[]; bills: SavedBill[]; activeKey: string | null
+  meterName: (ref: string) => string
 }) {
   const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
   if (!active) return <section className="card center"><p className="err-text">{TP.noBill}</p></section>
@@ -700,7 +778,7 @@ function TipsScreen({ appliances, bills, activeKey }: {
 
   return <section className="card">
     <h2>{TP.title}</h2>
-    <p className="hint">{TP.forMeter(formatRef(active.refNumber))}</p>
+    <p className="hint">{TP.forMeter(meterName(active.refNumber))}</p>
     {top && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
     <div className="tip-list">
       {tips.map(({ tip, from }) => <div key={tip.id} className="tip-row">
