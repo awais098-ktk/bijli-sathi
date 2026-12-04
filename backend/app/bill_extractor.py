@@ -1159,23 +1159,39 @@ def suspect_bill_fields(data: dict) -> list[str]:
     suspects: list[str] = []
     history = [r for r in (data.get("bill_history_rows") or []) if isinstance(r, dict)]
     current = data.get("billed_units_kwh")
+    history_suspect = False
     if isinstance(current, (int, float)) and current > 0:
+        # A month's "units" larger than a rupee bill is a column drift.
         if any(
             isinstance(r.get("units_kwh"), (int, float)) and abs(r["units_kwh"]) > current * 8
             for r in history
         ):
-            suspects.append("bill_history_rows")
+            history_suspect = True
+    # The printed table shows about a year of months; a handful of rows, or a
+    # 0-unit month carrying a real bill amount, means faint cells were misread.
+    if history and (len(history) < 6 or any(
+        r.get("units_kwh") == 0 and isinstance(r.get("bill_amount_pkr"), (int, float))
+        and r["bill_amount_pkr"] > 2000 for r in history
+    )):
+        history_suspect = True
+    if history_suspect:
+        suspects.append("bill_history_rows")
     gst, meter = data.get("utility_gst_number"), data.get("meter_number")
     if gst and meter and gst == meter:
         suspects.append("utility_gst_number")
+    load = data.get("connected_load_kw")
+    if isinstance(load, (int, float)) and 0 < load < 0.05:
+        suspects.append("connected_load_kw")
     return suspects
 
 
 _VERIFY_INSTRUCTIONS = """Re-check this electricity bill image for ONLY the requested fields — an earlier pass may have misread them.
 
-For bill_history_rows: the history table has Month, Units, Bill (Rs.) and Payment (Rs.) columns. Read every cell from its own column — never let a column's value drift into the next field. The Units figure is electricity consumption, usually tens-to-thousands, while the Bill amount is rupees; if a "units" figure looks like a rupee amount it is in the wrong column.
+For bill_history_rows: the history table lists about twelve months ending the month BEFORE this bill's month — read EVERY printed row, do not stop early. It has Month, Units, Bill (Rs.) and Payment (Rs.) columns. Read every cell from its own column — never let a column's value drift into the next field. The Units figure is electricity consumption, usually tens-to-thousands, while the Bill amount is rupees; if a "units" figure looks like a rupee amount it is in the wrong column. A month can print 0 units, but a faint small number is more likely a misread than a true 0 when the month carries a large bill amount.
 
 For utility_gst_number: the company's own GST / sales-tax registration printed in the bill header — never the meter number or consumer number.
+
+For connected_load_kw: the Connected Load (C/Load) box — a real connected load is at least 0.1 kW; a printed 4-digit decimal like 0.002 is a misread.
 
 Return each field's printed value, or null/empty when it is genuinely not printed or is unreadable."""
 
@@ -1183,7 +1199,7 @@ Return each field's printed value, or null/empty when it is genuinely not printe
 def verify_bill_file(file_path: Path, fields: list[str], current: dict) -> dict:
     """A focused second read of the file for fields flagged by suspect_bill_fields.
     Returns only the fields it resolved (non-null)."""
-    wanted = [f for f in fields if f in ("bill_history_rows", "utility_gst_number")]
+    wanted = [f for f in fields if f in ("bill_history_rows", "utility_gst_number", "connected_load_kw")]
     if not wanted:
         return {}
     api_key, model = _openai_settings()
@@ -1196,7 +1212,12 @@ def verify_bill_file(file_path: Path, fields: list[str], current: dict) -> dict:
 
     props: dict = {}
     for f in wanted:
-        props[f] = {"type": "array", "items": history_row_schema} if f == "bill_history_rows" else {"type": ["string", "null"]}
+        if f == "bill_history_rows":
+            props[f] = {"type": "array", "items": history_row_schema}
+        elif f == "connected_load_kw":
+            props[f] = {"type": ["number", "null"]}
+        else:
+            props[f] = {"type": ["string", "null"]}
     response = client.responses.create(
         model=model,
         input=[{

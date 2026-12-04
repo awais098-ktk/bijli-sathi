@@ -204,8 +204,11 @@ export function explainBill(saved: SavedBill): ExplainRow[] {
     const units = num(h.units_kwh), amt = num(h.bill_amount_pkr)
     const value = [units && `${units} یونٹ`, amt && `${amt} روپے`,
       txt(h.status)].filter(Boolean).join(' · ')
-    // Units wildly above this month's — likely a photo misread, say so honestly.
-    const suspect = curUnits && typeof h.units_kwh === 'number' && Math.abs(h.units_kwh) > curUnits * 8
+    // Units wildly above this month's, or a 0-unit month carrying a large
+    // bill — likely a photo misread, say so honestly.
+    const u = h.units_kwh, a = h.bill_amount_pkr
+    const suspect = (curUnits && typeof u === 'number' && Math.abs(u) > curUnits * 8)
+      || (u === 0 && typeof a === 'number' && a > 2000)
     push(txt(h.month) ?? 'پچھلا مہینہ', value || null,
       suspect ? 'شاید تصویر سے غلط پڑھی گئی — تصویر صاف لے کر دوبارہ بھیجیے' : 'پچھلے مہینوں کا ریکارڈ')
   })
