@@ -7,3 +7,4 @@ dist/
 *.apk
 *.keystore
 *.jks
+*.log
