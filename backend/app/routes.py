@@ -35,7 +35,7 @@ from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import iesco_portal, iesco_refresolve, iesco_sanitize
-from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, extract_bill_file, extract_bill_text, repair_bill_fields, suspect_bill_fields, verify_bill_file
+from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, check_bill_file, extract_bill_file, extract_bill_text, reconcile_bill_reads, repair_bill_fields, suspect_bill_fields, verify_bill_file
 
 logger = logging.getLogger(__name__)
 
@@ -291,9 +291,19 @@ async def photo_bill(request: Request, file: UploadFile = File(...)):
         if all((result.get("data") or {}).get(f) is None for f in REPAIRABLE_FIELDS):
             # Nothing readable at all — one retry of the same file before giving up.
             result = extract_bill_file(path)
+        # A fast second read of the key fields — where two independent reads
+        # disagree, neither is shown; the field is nulled and reported instead
+        # of trusting a coin-flip. Photo extraction is nondeterministic enough
+        # that disagreement is the only honest signal we have.
+        data = result.get("data") or {}
+        try:
+            notes = reconcile_bill_reads(data, check_bill_file(path))
+            if notes:
+                data["unreadable_fields"] = [*(data.get("unreadable_fields") or []), *notes]
+        except Exception:
+            logger.exception("Photo bill agreement check failed")
         # Vision misreads the checks can catch (history columns drifted, a number
         # in the wrong box) get one focused re-read of the same file.
-        data = result.get("data") or {}
         suspects = suspect_bill_fields(data)
         if suspects:
             try:

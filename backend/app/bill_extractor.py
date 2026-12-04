@@ -1243,6 +1243,94 @@ def verify_bill_file(file_path: Path, fields: list[str], current: dict) -> dict:
     return {f: v for f, v in found.items() if f in wanted and v}
 
 
+# Fields the second read re-transcribes for agreement — the card values, the
+# identity boxes and the tables that drift most on photos.
+LITE_FIELDS = (
+    "bill_month", "due_date", "payable_by_due_date_pkr", "payable_after_due_date_pkr",
+    "billed_units_kwh", "reading_date", "issue_date", "customer_name", "reference_number",
+    "consumer_id", "meter_number", "sanctioned_load_kw", "connected_load_kw",
+    "utility_gst_number", "meter_reading_rows", "bill_history_rows",
+)
+
+_LITE_INSTRUCTIONS = """Transcribe ONLY the requested fields from this electricity bill image, each exactly as printed — never compute, never invent a register or a row that is not printed. reference_number is the 14-digit Reference No (like '09 14631 0758086 U'), consumer_id the shorter account number, meter_number the Meter No — each from its own box, never swapped. meter_reading_rows and bill_history_rows: include every printed row. Return null for anything not printed or unreadable."""
+
+
+def check_bill_file(file_path: Path) -> dict:
+    """A fast second read of just LITE_FIELDS — used to confirm the full read."""
+    api_key, model = _openai_settings()
+    client = OpenAI(api_key=api_key)
+    suffix = file_path.suffix.lower()
+    mime = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}[suffix]
+    file_block: dict = {"type": "input_file", "filename": f"bill{suffix}",
+                        "file_data": "data:" + mime + ";base64," + base64.b64encode(file_path.read_bytes()).decode()}
+    props = {f: dict(BILL_SCHEMA["properties"][f]) for f in LITE_FIELDS}
+    response = client.responses.create(
+        model=model,
+        input=[{
+            "role": "user",
+            "content": [
+                file_block,
+                {"type": "input_text", "text": f'FIELDS: {", ".join(LITE_FIELDS)}'},
+                {"type": "input_text", "text": _LITE_INSTRUCTIONS},
+            ],
+        }],
+        text={"format": {"type": "json_schema", "name": "iesco_lite_check", "strict": True,
+                         "schema": {"type": "object", "additionalProperties": False,
+                                    "required": list(LITE_FIELDS), "properties": props}}},
+        max_output_tokens=8_000,
+    )
+    out = getattr(response, "output_text", "") or ""
+    if not out.strip():
+        return {}
+    try:
+        return json.loads(out)
+    except json.JSONDecodeError:
+        return {}
+
+
+def _close(a, b) -> bool:
+    """Two printed values count as agreeing when equal, or within a rupee for money."""
+    if a == b:
+        return True
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(a - b) < 1.0
+    return False
+
+
+def reconcile_bill_reads(data: dict, lite: dict) -> list[str]:
+    """Where the full read and the lite read disagree, trust neither — null the
+    field and report it. Returns Urdu note lines for unreadable_fields."""
+    notes: list[str] = []
+    if not lite:
+        return notes
+
+    scalar = [f for f in LITE_FIELDS if f not in ("meter_reading_rows", "bill_history_rows")]
+    for f in scalar:
+        a, b = data.get(f), lite.get(f)
+        if a is not None and b is not None and not _close(a, b):
+            data[f] = None
+            notes.append(f"{f} — دو بار پڑھنے میں فرق آیا")
+
+    def rows_of(d: dict, key: str, num_key: str) -> list:
+        return [r.get(num_key) for r in d.get(key) or [] if isinstance(r, dict)]
+
+    for key, num_key, label in (
+        ("meter_reading_rows", "units_kwh", "میٹر ریڈنگ"),
+        ("bill_history_rows", "units_kwh", "پچھلے مہینوں کا ریکارڈ"),
+    ):
+        a_list, b_list = rows_of(data, key, num_key), rows_of(lite, key, num_key)
+        disagree = bool(a_list) and (
+            not b_list
+            or len(a_list) != len(b_list)
+            or any(not _close(a_list[i], b_list[i]) for i in range(len(a_list)))
+        )
+        if disagree:
+            data[key] = []
+            notes.append(f"{label} — دو بار پڑھنے میں فرق آیا")
+
+    return notes
+
+
 def extract_bill_file(file_path: Path) -> dict:
     """Extract structured bill data from PDF, JPG, JPEG or PNG."""
 
