@@ -498,6 +498,30 @@ class TtsBody(BaseModel):
     text: str = Field(min_length=1, max_length=500)
 
 
+# The Urdu voice reads Urdu script well but mangles English tokens — month
+# codes and dates on bills are English, so they're reworded before speaking:
+# "04 DEC 26" → "4 دسمبر 2026", "NOV 26" → "نومبر 2026".
+_UR_MONTHS = {
+    "JAN": "جنوری", "FEB": "فروری", "MAR": "مارچ", "APR": "اپریل",
+    "MAY": "مئی", "JUN": "جون", "JUL": "جولائی", "AUG": "اگست",
+    "SEP": "ستمبر", "OCT": "اکتوبر", "NOV": "نومبر", "DEC": "دسمبر",
+}
+_MONTH_TOKEN = r'(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)'
+
+
+def _tts_text(text: str) -> str:
+    text = re.sub(rf'\b(\d{{1,2}})\s*{_MONTH_TOKEN}\s*(\d{{2}})\b',
+                  lambda m: f"{int(m.group(1))} {_UR_MONTHS[m.group(2).upper()]} 20{m.group(3)}",
+                  text, flags=re.I)
+    text = re.sub(rf'\b{_MONTH_TOKEN}\s*(\d{{2}})\b',
+                  lambda m: f"{_UR_MONTHS[m.group(1).upper()]} 20{m.group(2)}",
+                  text, flags=re.I)
+    return _MONTH_TOKEN_RE.sub(lambda m: _UR_MONTHS[m.group(1).upper()], text)
+
+
+_MONTH_TOKEN_RE = re.compile(_MONTH_TOKEN, re.I)
+
+
 @router.post("/voice/tts")
 def voice_tts(body: TtsBody, request: Request):
     ip = request.client.host if request.client else "unknown"
@@ -514,7 +538,7 @@ def voice_tts(body: TtsBody, request: Request):
         speech = client.audio.speech.create(
             model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
             voice=os.getenv("OPENAI_TTS_VOICE", "nova"),
-            input=body.text,
+            input=_tts_text(body.text),
             response_format="mp3",
             instructions=os.getenv("OPENAI_TTS_INSTRUCTIONS",
                 "Speak in natural, warm, clear Urdu (اردو) — a friendly helper "

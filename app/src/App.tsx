@@ -78,7 +78,7 @@ export function App() {
     if (!speechSupported) { setStage({ name: 'error', message: S.noSpeech }); return }
     const s = listen('ur-PK', setPartial,
       'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.',
-      15_000)
+      22_000)
     session.current = s
     setListening(true)
     void s.done.then((out) => {
@@ -297,7 +297,7 @@ function ConfirmView({ digits, ru, onDigits, onRu, onConfirm, onCancel }: {
     if (!speechSupported) return
     const s = listen('ur-PK', () => {},
       'The speaker confirms a number: "haan" or "theek hai" means yes, "nahi" means no, "wapas" means go back — or they repeat the 14-digit reference number.',
-      8_000)
+      20_000)
     session.current = s
     setHearing(true)
     setMicErr('')
