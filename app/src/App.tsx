@@ -402,6 +402,7 @@ function billContext(saved: SavedBill, appliances: Appliance[]): Record<string, 
   const d = saved.data ?? {}
   const pick = (k: string) => (k in d ? { [k]: d[k] } : {})
   return {
+    today: new Date().toISOString().slice(0, 10),
     bill: saved.bill,
     printed: {
       ...pick('customer_name'), ...pick('bill_month'), ...pick('billed_units_kwh'),
