@@ -5,6 +5,7 @@
  */
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
+import { getLang } from './strings'
 import type { SavedBill } from './storage'
 
 const isNative = Capacitor.isNativePlatform()
@@ -48,18 +49,21 @@ export async function scheduleDueReminders(bill: SavedBill): Promise<void> {
     }
     const now = Date.now()
     const dayBefore = new Date(due.getTime() - 86400_000)
+    const en = getLang() === 'en'
+    const title = en ? 'Bijli Sathi' : 'بجلی ساتھی'
+    const amt = amount.toLocaleString('en-PK')
     const notes = []
     if (dayBefore.getTime() > now) {
       notes.push({
-        id: notifId(bill, 0), title: 'بجلی ساتھی',
-        body: `کل آپ کے بل کی آخری تاریخ ہے — ${amount.toLocaleString('en-PK')} روپے`,
+        id: notifId(bill, 0), title,
+        body: en ? `Your bill is due tomorrow — ${amt} rupees` : `کل آپ کے بل کی آخری تاریخ ہے — ${amt} روپے`,
         schedule: { at: dayBefore },
       })
     }
     if (due.getTime() > now) {
       notes.push({
-        id: notifId(bill, 1), title: 'بجلی ساتھی',
-        body: `آج بل کی آخری تاریخ ہے — ${amount.toLocaleString('en-PK')} روپے ادا کریں`,
+        id: notifId(bill, 1), title,
+        body: en ? `Bill due today — pay ${amt} rupees` : `آج بل کی آخری تاریخ ہے — ${amt} روپے ادا کریں`,
         schedule: { at: due },
       })
     }

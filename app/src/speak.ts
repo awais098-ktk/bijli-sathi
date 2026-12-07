@@ -10,9 +10,9 @@
 import { Capacitor } from '@capacitor/core'
 import { TextToSpeech } from '@capacitor-community/text-to-speech'
 import { ttsAudio } from './api'
+import { getLang } from './strings'
 
 const isNative = Capacitor.isNativePlatform()
-const LANG = 'ur-PK'
 
 let currentAudio: HTMLAudioElement | null = null
 
@@ -22,13 +22,13 @@ function stopVoices() {
   if (isNative) void TextToSpeech.stop().catch(() => {})
 }
 
-async function deviceFallback(text: string) {
+async function deviceFallback(text: string, lang: string) {
   if (isNative) {
-    try { await TextToSpeech.speak({ text, lang: LANG, rate: 0.95 }); return } catch { /* fall through */ }
+    try { await TextToSpeech.speak({ text, lang, rate: 0.95 }); return } catch { /* fall through */ }
   }
   try {
     const u = new SpeechSynthesisUtterance(text)
-    u.lang = LANG
+    u.lang = lang
     u.rate = 0.95
     speechSynthesis.speak(u)
   } catch { /* no TTS here — silent */ }
@@ -37,8 +37,9 @@ async function deviceFallback(text: string) {
 export function speak(text: string): void {
   if (!text.trim()) return
   stopVoices()
+  const lang = getLang() === 'en' ? 'en-US' : 'ur-PK'
   void (async () => {
-    const blob = await ttsAudio(text)
+    const blob = await ttsAudio(text, lang.slice(0, 2))
     if (blob) {
       const audio = new Audio(URL.createObjectURL(blob))
       audio.onended = () => { URL.revokeObjectURL(audio.src); if (currentAudio === audio) currentAudio = null }
@@ -46,6 +47,6 @@ export function speak(text: string): void {
       try { await audio.play(); return } catch { /* autoplay blocked — fall through */ }
       currentAudio = null
     }
-    await deviceFallback(text)
+    await deviceFallback(text, lang)
   })()
 }

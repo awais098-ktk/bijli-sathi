@@ -1,39 +1,59 @@
-/* Bijli Sathi — clean minimal, Urdu-first. One accent, big text, big touch targets. */
+/* Bijli Sathi — dark, colourful, voice-first. Big text, big touch targets. */
 :root {
-  --bg: #fafafa;
-  --ink: #1a1a1a;
-  --muted: #6b6b6b;
-  --accent: #0d7d4d;
-  --accent-soft: #e6f4ed;
-  --warn: #b45309;
-  --danger: #b91c1c;
-  --card: #ffffff;
-  --line: #e5e5e0;
+  --bg: #0a1122;
+  --ink: #eaf0ff;
+  --muted: #8fa3c0;
+  --accent: #22c55e;
+  --accent2: #22d3ee;
+  --accent-soft: rgba(34, 197, 94, .14);
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --card: rgba(148, 163, 184, .08);
+  --card-solid: #141d36;
+  --line: rgba(148, 163, 184, .18);
+  --grad: linear-gradient(135deg, #16a34a, #0891b2);
   font-family: 'Noto Naskh Arabic', 'Noto Sans', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  margin: 0; color: var(--ink); min-height: 100dvh;
+  background:
+    radial-gradient(1100px 500px at 85% -5%, rgba(34, 211, 238, .13), transparent 60%),
+    radial-gradient(800px 480px at -15% 0%, rgba(34, 197, 94, .16), transparent 55%),
+    var(--bg);
+}
 .app { max-width: 480px; margin: 0 auto; padding: 20px 18px 96px; min-height: 100dvh; }
 
-.top { text-align: center; margin: 12px 0 24px; }
-.top h1 { margin: 0; font-size: 30px; color: var(--accent); }
+.top { text-align: center; margin: 12px 0 24px; position: relative; }
+.top h1 {
+  margin: 0; font-size: 32px;
+  background: linear-gradient(135deg, #4ade80, #22d3ee);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 .tagline { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
 .wake { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
+.gear {
+  position: absolute; top: 0; inset-inline-end: 0;
+  width: 44px; height: 44px; font-size: 20px; line-height: 1;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card); color: var(--muted); cursor: pointer;
+}
+.gear:hover { color: var(--ink); border-color: var(--accent); }
 
 /* The big mic — the heart of the app */
 .mic {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   width: 100%; padding: 36px 20px; border: 0; border-radius: 24px;
-  background: var(--accent); color: #fff; cursor: pointer;
-  box-shadow: 0 6px 24px rgba(13,125,77,.28);
+  background: var(--grad); color: #fff; cursor: pointer;
+  box-shadow: 0 10px 32px rgba(34, 197, 94, .3), 0 2px 8px rgba(34, 211, 238, .18);
   transition: transform .12s ease;
 }
 .mic:active { transform: scale(.98); }
 .mic-icon { font-size: 52px; line-height: 1; }
 .mic-label { font-size: 22px; font-weight: 700; }
 .mic-hint { font-size: 14px; opacity: .9; }
-.mic.is-live { background: var(--danger); animation: pulse 1.4s ease-in-out infinite; }
-@keyframes pulse { 0%,100% { box-shadow: 0 6px 24px rgba(185,28,28,.3); } 50% { box-shadow: 0 6px 40px rgba(185,28,28,.55); } }
+.mic.is-live { background: linear-gradient(135deg, #dc2626, #f97316); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { box-shadow: 0 6px 24px rgba(248,113,113,.3); } 50% { box-shadow: 0 6px 40px rgba(248,113,113,.55); } }
 
 .partial { text-align: center; color: var(--muted); font-size: 16px; margin: 14px 4px 0; }
 
@@ -54,6 +74,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: 20px;
   padding: 26px 22px; margin-top: 8px;
+  backdrop-filter: blur(10px); box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
 }
 .card.center { text-align: center; }
 .card h2 { margin: 0 0 18px; font-size: 20px; text-align: center; }
@@ -74,7 +95,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
 .primary {
   padding: 16px; font-size: 19px; font-weight: 700; border: 0; border-radius: 14px;
-  background: var(--accent); color: #fff; cursor: pointer;
+  background: var(--grad); color: #fff; cursor: pointer;
 }
 .primary:disabled { background: var(--line); color: var(--muted); cursor: default; }
 .ghost {
@@ -101,7 +122,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .warn { color: var(--warn); font-size: 15px; margin: 14px 0 0; }
 .err-icon {
   width: 54px; height: 54px; margin: 4px auto 12px; border-radius: 50%;
-  background: #fdecec; color: var(--danger); font-size: 30px; font-weight: 700;
+  background: rgba(248, 113, 113, .15); color: var(--danger); font-size: 30px; font-weight: 700;
   display: flex; align-items: center; justify-content: center;
 }
 .err-text { font-size: 18px; }
@@ -123,13 +144,13 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
   margin-top: 12px; padding: 10px 22px; font-size: 16px; border: 2px solid var(--accent);
   border-radius: 999px; background: var(--accent-soft); color: var(--accent); cursor: pointer;
 }
-.mini-mic.is-live { border-color: var(--danger); color: var(--danger); background: #fdecec; }
+.mini-mic.is-live { border-color: var(--danger); color: var(--danger); background: rgba(248, 113, 113, .12); }
 
 /* Bottom tab bar — 3 jobs: bill, appliances, units */
 .tabs {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 480px; display: flex; gap: 4px;
-  background: var(--card); border-top: 1px solid var(--line);
+  background: var(--card-solid); border-top: 1px solid var(--line);
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
 }
 .tab {
@@ -153,7 +174,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
   padding: 6px 12px; font-size: 14px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer;
 }
-.appliance-ctl button.danger { color: var(--danger); border-color: #f3c1c1; }
+.appliance-ctl button.danger { color: var(--danger); border-color: rgba(248, 113, 113, .4); }
 
 /* Units breakdown — which bill the estimate is for */
 .bill-picker { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
@@ -229,7 +250,30 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .disco-label { font-weight: 700; font-size: 15px; color: var(--ink); }
 .disco-pick select {
   padding: 8px 12px; font-size: 15px; border: 2px solid var(--line);
-  border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer;
+  border-radius: 10px; background: var(--card-solid); color: var(--ink); cursor: pointer;
 }
 .saved-disco { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .del-btn { font-size: 15px; }
+
+/* Settings sheet — language toggle + device ID */
+.sheet-bg {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(4, 8, 18, .7); backdrop-filter: blur(4px);
+}
+.sheet {
+  width: 100%; max-width: 480px; padding: 22px 20px calc(24px + env(safe-area-inset-bottom));
+  background: var(--card-solid); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .4);
+}
+.sheet h3 { margin: 0 0 18px; font-size: 19px; text-align: center; }
+.sheet-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 0; border-top: 1px solid var(--line); font-size: 16px;
+}
+.seg { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.seg button {
+  padding: 9px 20px; font-size: 15px; font-weight: 600; border: 0;
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.seg button.is-on { background: var(--grad); color: #fff; }
+.uid { font-size: 14px; color: var(--muted); direction: ltr; }

@@ -1,5 +1,11 @@
-/** All customer-facing text, Urdu first (the app's language), with English kept alongside where it helps. */
-export const S = {
+/** All customer-facing text, Urdu and English — the toggle swaps the whole set
+ *  at once (ES module live bindings), and speech helpers read getLang(). */
+export type Lang = 'ur' | 'en'
+
+let _lang: Lang = 'ur'
+export const getLang = () => _lang
+
+const S_UR = {
   appName: 'بجلی ساتھی',
   tagline: 'اپنی بجلی سمجھیے — بولیے، لکھیے نہیں',
   greeting: 'اسلام علیکم!',
@@ -54,7 +60,7 @@ export const S = {
     offline: 'انٹرنیٹ نہیں چل رہا — کنکشن چیک کریں یا نمبر لکھیں',
     'heard-nothing': 'کچھ سنائی نہیں دیا — مائیک کے قریب بولیے',
   } as Record<string, string>,
-  refUpdated: 'آئی ایس سی او نے نمبر بدل دیا ہے — نیا نمبر:',
+  refUpdated: 'کمپنی نے نمبر بدل دیا ہے — نیا نمبر:',
   savedOffline: 'محفوظ شدہ بل — انٹرنیٹ کے بغیر بھی دیکھ سکتے ہیں',
   forecast: (lo: number, hi: number) =>
     `اگلے بل کا اندازہ: ${lo.toLocaleString('en-PK')} – ${hi.toLocaleString('en-PK')} روپے — صرف اندازہ ہے، اصل سے کم یا زیادہ ہو سکتا ہے`,
@@ -76,45 +82,125 @@ export const S = {
   delBill: 'ہٹائیے',
   delConfirm: 'یہ بل ہٹا دیں؟',
   discoLabel: 'آپ کی بجلی کمپنی',
-} as const
+  settings: 'ترتیبات',
+  language: 'زبان',
+  yourId: 'آپ کی شناخت',
+  waking: 'سرور جاگ رہا ہے — ایک منٹ…',
+}
 
-/** The PITC companies the portal serves — Karachi's K-Electric is a separate
- *  system, not listed here. */
-export const DISCOS: { id: string; name: string }[] = [
-  { id: 'iesco', name: 'آئی ایس سی او — اسلام‌آباد' },
-  { id: 'lesco', name: 'لیسکو — لاہور' },
-  { id: 'gepco', name: 'جپکو — گوجرانوالہ' },
-  { id: 'fesco', name: 'فیسکو — فیصل آباد' },
-  { id: 'mepco', name: 'میپکو — ملتان' },
-  { id: 'pesco', name: 'پیسکو — پشاور' },
-  { id: 'hazeco', name: 'ہازیکو — ہزارہ' },
-  { id: 'hesco', name: 'ہیسکو — حیدرآباد' },
-  { id: 'sepco', name: 'سیپکو — سکھر' },
-  { id: 'qesco', name: 'کیسکو — کوئٹہ' },
-  { id: 'tesco', name: 'ٹیسکو — قبائلی' },
-]
+const S_EN: typeof S_UR = {
+  appName: 'Bijli Sathi',
+  tagline: 'Understand your electricity — speak, don’t type',
+  greeting: 'Assalam-o-Alaikum!',
+  micCta: 'Speak your reference number',
+  micHint: 'Tap the mic and read the 14-digit number on your bill',
+  orType: 'Or type the number',
+  typePlaceholder: '09 14631 0750806',
+  listening: 'Listening… keep speaking',
+  listeningHint: 'Tap the mic again when done',
+  stop: 'Stop',
+  youSaid: 'You said:',
+  isThisRight: 'Is this number right?',
+  confirmFetch: 'Right — fetch the bill',
+  sayAgain: 'No — I’ll speak again',
+  edit: 'Fix the number',
+  ruralUrban: 'End of the bill:',
+  fetching: 'Finding your bill…',
+  fetchingHint: 'The first fetch can take a few seconds',
+  yourBill: 'Your bill',
+  amount: 'Amount',
+  dueDate: 'Due date',
+  units: 'Units',
+  rupees: 'rupees',
+  afterDue: (amount: string, date: string) => `${amount} rupees payable after ${date}`,
+  vsLast: (diff: string) => `${diff} vs last bill`,
+  newBill: 'View a new bill',
+  myBills: 'My bills',
+  speakAgain: 'Speak again',
+  back: 'Back',
+  noSpeech: 'Mic didn’t work — type the number',
+  tryAgain: 'Try again',
+  errors: {
+    invalid_reference: 'Number not right — speak the 14-digit reference printed on the bill',
+    invalid_reference_typed: 'Number not right — 14 digits needed',
+    reference_not_found: 'Number not found — check it against the bill and try again',
+    portal_unavailable: 'Bill not reachable right now — check the internet and try later',
+    verification_required: 'The company website wants verification — try again later',
+    lookup_disabled: 'Online bills unavailable right now',
+    lookup_limit: 'Too many tries — try again later',
+    fetch_limit: 'Too many bills fetched — try again later',
+    extraction_failed: 'Bill found but couldn’t be read — try again',
+    photo_type: 'Send the bill photo as JPG, PNG or PDF',
+    photo_empty: 'File is empty — take the photo again',
+    photo_too_big: 'Photo too large — send a smaller one',
+    offline: 'No internet — check your connection',
+    generic: 'Something went wrong — try again',
+  },
+  noDigits: 'No number heard — speak or type the reference on your bill',
+  micErrors: {
+    denied: 'Mic permission denied — enable the mic in Settings → Apps → Bijli Sathi → Permissions',
+    'no-mic': 'Mic didn’t work — type the number below',
+    offline: 'No internet — check the connection or type the number',
+    'heard-nothing': 'Nothing heard — speak closer to the mic',
+  },
+  refUpdated: 'The company changed the number — new number:',
+  savedOffline: 'Saved bill — viewable without internet',
+  forecast: (lo: number, hi: number) =>
+    `Next bill estimate: ${lo.toLocaleString('en-PK')} – ${hi.toLocaleString('en-PK')} rupees — only an estimate, the real bill may differ`,
+  customerName: 'Name',
+  afterDueLabel: 'After due date',
+  askCta: 'Ask about the bill',
+  askThinking: 'Thinking…',
+  askHint: 'e.g. "how much is the bill?", "when is the due date?", "how many units?"',
+  askNone: 'Open a bill first to ask about it',
+  fieldUnreadable: 'Could not be read clearly',
+  fieldMissing: 'Not printed on the bill',
+  photoCta: '📷 Read from bill photo',
+  photoHint: 'For a bill that isn’t online — JPG, PNG or PDF',
+  photoWait: 'Reading the photo — may take a minute…',
+  photoNoRef: 'No number found in the photo — bill saved separately',
+  nickPlaceholder: 'Name it — e.g. Home, Shop',
+  nickSave: '✓',
+  photoBill: '📷 Photo bill',
+  delBill: 'Remove',
+  delConfirm: 'Remove this bill?',
+  discoLabel: 'Your electricity company',
+  settings: 'Settings',
+  language: 'Language',
+  yourId: 'Your ID',
+  waking: 'Server is waking up — a moment…',
+}
 
-export const discoName = (id: string | undefined) => DISCOS.find((d) => d.id === id)?.name ?? ''
-
-/** "بل سمجھیے" — the plain-Urdu explainer of what is printed on the bill. */
-export const EX = {
+const EX_UR = {
   title: 'بل سمجھیے — ہر چیز کا مطلب',
   speak: 'بول کر سنائیے',
-} as const
+}
 
-export const C = {
+const EX_EN: typeof EX_UR = {
+  title: 'Understand the bill — every line explained',
+  speak: 'Speak it',
+}
+
+const C_UR = {
   title: 'تصویر میں لکھا کوڈ بولیے',
-  hint: 'آئی ایس سی او تصدیق مانگتا ہے — تصویر کے حروف بولیے یا لکھیے',
+  hint: 'کمپنی تصدیق مانگتی ہے — تصویر کے حروف بولیے یا لکھیے',
   placeholder: 'کوڈ لکھیے',
   wrong: 'کوڈ قبول نہیں ہوا — نیا کوڈ آ گیا ہے، دوبارہ بولیے',
   submit: 'بھیجیے',
-} as const
+}
 
-/** Tabs + appliances (M4) + units breakdown (M5). */
-export const TABS = { bill: 'بل', appliances: 'آلات', tips: 'مشورے' } as const
+const C_EN: typeof C_UR = {
+  title: 'Speak the code in the picture',
+  hint: 'The company wants verification — speak or type the letters',
+  placeholder: 'Type the code',
+  wrong: 'Code not accepted — a new one is shown, try again',
+  submit: 'Send',
+}
 
-/** Savings tips (M6) + forecast/reminders (M8). */
-export const TP = {
+const TABS_UR = { bill: 'بل', appliances: 'آلات', tips: 'مشورے' }
+const TABS_EN: typeof TABS_UR = { bill: 'Bill', appliances: 'Appliances', tips: 'Tips' }
+
+const TP_UR = {
   title: 'بچت کے مشورے',
   forMeter: (ref: string) => `${ref} کے آلات کے حساب سے`,
   biggest: (name: string, kwh: number) => `سب سے زیادہ یونٹس: ${name} — ~${kwh} یونٹ/مہینہ`,
@@ -122,9 +208,19 @@ export const TP = {
   noSavingEstimate: 'کتنا بچے گا یہ اندازہ نہیں لگا سکتے',
   noAppliances: 'پہلے "آلات" ٹیب سے آلات بتائیے — تب آپ کے حساب کے مشورے بنیں گے',
   noBill: 'پہلے اپنا بل لائیے — مشورے اسی نمبر کے آلات پر بنتے ہیں',
-} as const
+}
 
-export const A = {
+const TP_EN: typeof TP_UR = {
+  title: 'Saving tips',
+  forMeter: (ref: string) => `Based on ${ref}'s appliances`,
+  biggest: (name: string, kwh: number) => `Biggest eater: ${name} — ~${kwh} units/mo`,
+  saving: (n: number) => `Could save ~${n} units/mo`,
+  noSavingEstimate: 'Can’t estimate the saving',
+  noAppliances: 'Add appliances on the "Appliances" tab first — tips follow your list',
+  noBill: 'Fetch your bill first — tips are per meter',
+}
+
+const A_UR = {
   title: 'آپ کے آلات',
   meterLabel: 'کس نمبر کے آلات؟',
   needBillFirst: 'پہلے "بل" ٹیب سے اپنا بل لائیے — پھر اس نمبر کے آلات بتائیے',
@@ -153,9 +249,40 @@ export const A = {
   qtyOf: (q: number) => `تعداد ${q}`,
   parseFailed: 'سمجھ نہیں آیا — آہستہ دوبارہ بولیے',
   itemLine: (qty: number, name: string) => `${qty} ${name}`,
-} as const
+}
 
-export const U = {
+const A_EN: typeof A_UR = {
+  title: 'Your appliances',
+  meterLabel: 'Which meter?',
+  needBillFirst: 'Fetch your bill on the "Bill" tab first — then list its appliances',
+  empty: 'No appliances yet — tap the mic and tell me',
+  noneForMeter: 'None for this meter yet — tap the mic',
+  micCta: 'Speak your appliances',
+  micHint: 'e.g. "two ceiling fans, one fridge, a 1.5-ton AC"',
+  parsing: 'Understanding…',
+  heardTitle: 'You said — right?',
+  heardConfirm: 'Right — continue',
+  heardAgain: 'No — I’ll speak again',
+  noItems: 'No appliance heard — speak appliance names',
+  hoursQ: (name: string) => `How many hours a day does ${name} run?`,
+  hoursHint: 'Speak or type — e.g. "ten" or 8',
+  hoursNext: 'Next',
+  hoursDontKnow: 'Don’t know — use typical',
+  hoursPlaceholder: 'hours',
+  typicalW: (w: number) => `${w}W (typical)`,
+  userW: (w: number) => `${w}W (yours)`,
+  unknownW: 'Watts unknown — no units estimate',
+  hours: (h: number) => `${h} hrs/day`,
+  estUnits: (n: number) => `~${n} units/mo`,
+  remove: 'Remove',
+  saved: 'Saved — see the units now',
+  count: (n: number) => `${n} appliances`,
+  qtyOf: (q: number) => `qty ${q}`,
+  parseFailed: 'Didn’t understand — speak slowly again',
+  itemLine: (qty: number, name: string) => `${qty} ${name}`,
+}
+
+const U_UR = {
   title: 'یونٹس کہاں گئے',
   billUnits: 'بل کے اصل یونٹس',
   estTotal: 'آلات کا تخمینی استعمال',
@@ -167,4 +294,74 @@ export const U = {
   cyclingNote: 'فریج اور اے سی آن-آف ہوتے ہیں — ان کا اندازہ تقریباً ہے، اصل سے کم یا زیادہ ہو سکتا ہے',
   tooHigh: 'آلات کا اندازہ بل کے یونٹس سے زیادہ ہے — گھنٹے یا تعداد دوبارہ دیکھیے',
   estimateNote: 'یہ اندازہ ہے، بل کا حصہ نہیں — اصل بل وہی ہے جو بل پر لکھا ہے',
-} as const
+}
+
+const U_EN: typeof U_UR = {
+  title: 'Where the units went',
+  billUnits: 'Actual bill units',
+  estTotal: 'Appliance estimate',
+  unexplained: 'Unexplained units',
+  noBill: 'Fetch your bill first — then the breakdown shows',
+  noAppliances: 'Add appliances on the "Appliances" tab first',
+  perItem: (name: string, qty: number, kwh: number | null) =>
+    kwh == null ? `${qty} × ${name} — no estimate` : `${qty} × ${name} — ~${kwh} units`,
+  cyclingNote: 'Fridges and ACs cycle on-off — their estimate is approximate',
+  tooHigh: 'Appliance estimate exceeds the bill units — check hours or counts',
+  estimateNote: 'This is an estimate, not part of the bill — the printed bill is the truth',
+}
+
+const DISCOS_UR: { id: string; name: string }[] = [
+  { id: 'iesco', name: 'آئی ایس سی او — اسلام‌آباد' },
+  { id: 'lesco', name: 'لیسکو — لاہور' },
+  { id: 'gepco', name: 'جپکو — گوجرانوالہ' },
+  { id: 'fesco', name: 'فیسکو — فیصل آباد' },
+  { id: 'mepco', name: 'میپکو — ملتان' },
+  { id: 'pesco', name: 'پیسکو — پشاور' },
+  { id: 'hazeco', name: 'ہازیکو — ہزارہ' },
+  { id: 'hesco', name: 'ہیسکو — حیدرآباد' },
+  { id: 'sepco', name: 'سیپکو — سکھر' },
+  { id: 'qesco', name: 'کیسکو — کوئٹہ' },
+  { id: 'tesco', name: 'ٹیسکو — قبائلی' },
+]
+
+const DISCOS_EN: { id: string; name: string }[] = [
+  { id: 'iesco', name: 'IESCO — Islamabad' },
+  { id: 'lesco', name: 'LESCO — Lahore' },
+  { id: 'gepco', name: 'GEPCO — Gujranwala' },
+  { id: 'fesco', name: 'FESCO — Faisalabad' },
+  { id: 'mepco', name: 'MEPCO — Multan' },
+  { id: 'pesco', name: 'PESCO — Peshawar' },
+  { id: 'hazeco', name: 'HAZECO — Hazara' },
+  { id: 'hesco', name: 'HESCO — Hyderabad' },
+  { id: 'sepco', name: 'SEPCO — Sukkur' },
+  { id: 'qesco', name: 'QESCO — Quetta' },
+  { id: 'tesco', name: 'TESCO — Tribal belt' },
+]
+
+// ---- live exports: applyLang() swaps every set at once (ESM live bindings) ----
+
+export let S = S_UR
+export let EX = EX_UR
+export let C = C_UR
+export let TABS = TABS_UR
+export let TP = TP_UR
+export let A = A_UR
+export let U = U_UR
+export let DISCOS = DISCOS_UR
+
+export function applyLang(l: Lang): void {
+  _lang = l
+  const en = l === 'en'
+  S = en ? S_EN : S_UR
+  EX = en ? EX_EN : EX_UR
+  C = en ? C_EN : C_UR
+  TABS = en ? TABS_EN : TABS_UR
+  TP = en ? TP_EN : TP_UR
+  A = en ? A_EN : A_UR
+  U = en ? U_EN : U_UR
+  DISCOS = en ? DISCOS_EN : DISCOS_UR
+}
+
+export function discoName(id: string | undefined): string {
+  return DISCOS.find((d) => d.id === id)?.name ?? ''
+}

@@ -499,6 +499,7 @@ class TtsBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = Field(min_length=1, max_length=500)
+    lang: Literal["ur", "en"] = "ur"
 
 
 # The Urdu voice reads Urdu script well but mangles English tokens — month
@@ -578,14 +579,20 @@ def voice_tts(body: TtsBody, request: Request):
     if not api_key:
         return _refusal(503, "tts_disabled", "Voice output is not available right now.")
 
+    english = body.lang == "en"
     try:
         client = OpenAI(api_key=api_key)
         speech = client.audio.speech.create(
             model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
-            voice=os.getenv("OPENAI_TTS_VOICE", "nova"),
-            input=_tts_text(body.text),
+            voice=os.getenv("OPENAI_TTS_VOICE_EN" if english else "OPENAI_TTS_VOICE", "nova"),
+            input=body.text if english else _tts_text(body.text),
             response_format="mp3",
-            instructions=os.getenv("OPENAI_TTS_INSTRUCTIONS",
+            instructions=os.getenv(
+                "OPENAI_TTS_INSTRUCTIONS_EN" if english else "OPENAI_TTS_INSTRUCTIONS",
+                "Speak in natural, warm, clear English — a friendly helper "
+                "talking to an ordinary Pakistani electricity customer who may "
+                "be elderly. A little slower than normal conversation, numbers "
+                "and dates pronounced carefully and clearly." if english else
                 "Speak in natural, warm, clear Urdu (اردو) — a friendly helper "
                 "talking to an ordinary Pakistani electricity customer who may "
                 "be elderly. A little slower than normal conversation, numbers "
@@ -617,7 +624,7 @@ ASK_SCHEMA = {
 ASK_INSTRUCTIONS = """You are Bijli Sathi, a helpful assistant answering an ordinary Pakistani electricity customer's question about THEIR OWN bill and appliances. DATA is the extracted bill JSON plus the appliance estimates stored on their phone — it is the ONLY source of truth.
 
 Rules:
-- Answer in simple spoken Urdu written in Urdu script (اردو رسم الخط) — the customer may not read English. At most 3 sentences. Numbers and dates may stay in digits.
+- Answer in the language DATA.lang says the app is in: "ur" → simple spoken Urdu written in Urdu script (اردو رسم الخط); "en" → simple spoken English. At most 3 sentences. Numbers and dates may stay in digits.
 - Answer the asked question directly. For yes/no questions start with "ہاں" or "نہیں" — never dump the whole bill summary as an answer.
 - DATA.today is today's date (yyyy-mm-dd) — use it for questions like "tareekh guzar gayi?" by comparing against DATA's due_date ("ہاں، آخری تاریخ 04 دسمبر گزر چکی" / "نہیں، ابھی 5 دن باقی ہیں").
 - Use only numbers present in DATA and name the numbers you used ("aapka bill 4212 roopay hai jismein 74 units hain").

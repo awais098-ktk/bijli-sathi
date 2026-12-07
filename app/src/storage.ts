@@ -106,6 +106,34 @@ export function saveDisco(disco: string): void {
   try { localStorage.setItem(DKEY, disco) } catch { /* harmless */ }
 }
 
+// ------------------------------------------------ language + device identity
+
+const LKEY = 'bs_lang_v1'
+
+export function loadLang(): 'ur' | 'en' {
+  try { return localStorage.getItem(LKEY) === 'en' ? 'en' : 'ur' } catch { return 'ur' }
+}
+
+export function saveLang(lang: 'ur' | 'en'): void {
+  try { localStorage.setItem(LKEY, lang) } catch { /* harmless */ }
+}
+
+const UIDKEY = 'bs_uid_v1'
+
+/** A stable ID for this install — local only, generated once. */
+export function ensureUid(): string {
+  try {
+    let uid = localStorage.getItem(UIDKEY)
+    if (!uid) {
+      uid = `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+      localStorage.setItem(UIDKEY, uid)
+    }
+    return uid
+  } catch {
+    return 'u_local'
+  }
+}
+
 // ------------------------------------------------ meter nicknames
 
 const NKEY = 'bs_nicknames_v1'

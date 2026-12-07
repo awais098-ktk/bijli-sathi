@@ -5,11 +5,11 @@ import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, billKey, deleteBill, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveNickname, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadLang, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveLang, saveNickname, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, tipsFor } from './tips'
 import { localAnswer } from './qa'
-import { A, C, DISCOS, discoName, EX, S, TABS, TP, U } from './strings'
+import { A, applyLang, C, DISCOS, discoName, EX, getLang, S, TABS, TP, U, type Lang } from './strings'
 
 type Stage =
   | { name: 'home' }
@@ -33,6 +33,15 @@ export function App() {
   const [activeBill, setActiveBill] = useState<string | null>(loadActiveBillKey())
   const [disco, setDiscoState] = useState(loadDisco())
   const setDisco = useCallback((d: string) => { setDiscoState(d); saveDisco(d) }, [])
+  // The language toggle swaps every string set at once via live bindings.
+  const [lang, setLangState] = useState<Lang>(() => { const l = loadLang(); applyLang(l); return l })
+  const [uid] = useState(ensureUid)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const setLang = useCallback((l: Lang) => { applyLang(l); saveLang(l); setLangState(l) }, [])
+  useEffect(() => {
+    document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'
+    document.documentElement.lang = lang
+  }, [lang])
   const [wakeNote, setWakeNote] = useState(false)
   const [nicks, setNicks] = useState<Record<string, string>>(loadNicknames)
   const [photoBusy, setPhotoBusy] = useState(false)
@@ -79,7 +88,7 @@ export function App() {
   const toggleMic = useCallback(() => {
     if (listening) { session.current?.stop(); setListening(false); return }
     if (!speechSupported) { setStage({ name: 'error', message: S.noSpeech }); return }
-    const s = listen('ur-PK', setPartial,
+    const s = listen(getLang() === 'en' ? 'en' : 'ur', setPartial,
       'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.',
       22_000)
     session.current = s
@@ -179,7 +188,8 @@ export function App() {
     <header className="top">
       <h1>{S.appName}</h1>
       <p className="tagline">{S.tagline}</p>
-      {wakeNote && <p className="wake">سرور جاگ رہا ہے — ایک منٹ…</p>}
+      <button type="button" className="gear" aria-label={S.settings} onClick={() => setMenuOpen(true)}>⚙</button>
+      {wakeNote && <p className="wake">{S.waking}</p>}
     </header>
 
     {tab === 'bill' && stage.name === 'home' && <>
@@ -295,6 +305,25 @@ export function App() {
         <button key={t} type="button" className={`tab${tab === t ? ' is-on' : ''}`}
           onClick={() => setTab(t)}>{TABS[t]}</button>)}
     </nav>
+
+    {menuOpen && <div className="sheet-bg" onClick={() => setMenuOpen(false)}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>{S.settings}</h3>
+        <div className="sheet-row">
+          <span>{S.language}</span>
+          <div className="seg">
+            <button type="button" className={lang === 'ur' ? 'is-on' : ''}
+              onClick={() => setLang('ur')}>اردو</button>
+            <button type="button" className={lang === 'en' ? 'is-on' : ''}
+              onClick={() => setLang('en')}>English</button>
+          </div>
+        </div>
+        <div className="sheet-row">
+          <span>{S.yourId}</span>
+          <code className="uid" dir="ltr">{uid}</code>
+        </div>
+      </div>
+    </div>}
   </div>
 }
 
@@ -312,7 +341,7 @@ function ConfirmView({ digits, ru, onDigits, onRu, onConfirm, onCancel }: {
   const toggleMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) return
-    const s = listen('ur-PK', () => {},
+    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
       'The speaker confirms a number: "haan" or "theek hai" means yes, "nahi" means no, "wapas" means go back — or they repeat the 14-digit reference number.',
       20_000)
     session.current = s
@@ -434,6 +463,7 @@ function billContext(saved: SavedBill, appliances: Appliance[]): Record<string, 
   const pick = (k: string) => (k in d ? { [k]: d[k] } : {})
   return {
     today: new Date().toISOString().slice(0, 10),
+    lang: getLang(),
     bill: saved.bill,
     printed: {
       ...pick('customer_name'), ...pick('bill_month'), ...pick('billed_units_kwh'),
@@ -499,7 +529,7 @@ function BillView({ saved, bills, appliances, onBack }: {
   const toggleAskMic = useCallback(() => {
     if (hearing) { askSession.current?.stop(); setHearing(false); return }
     if (!speechSupported || asking) return
-    const s = listen('ur-PK', () => {},
+    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
       'The customer asks a short question about their own electricity bill in Urdu or English — e.g. "bill itna zyada kyun aaya", "due date kya hai", "kitne units hain".',
       10_000)
     askSession.current = s
@@ -599,7 +629,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
   const toggleMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) { setErr(S.noSpeech); return }
-    const s = listen('ur-PK', () => {},
+    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
       'The speaker lists home electric appliances in Urdu, roman Urdu or English — e.g. "do ceiling fans, ek fridge, dedh ton ka AC".',
       10_000)
     session.current = s
@@ -667,7 +697,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
   const hoursMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) return
-    const s = listen('ur-PK', () => {},
+    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
       'The speaker says how many hours a day an appliance runs — a number in Urdu, roman Urdu or English, e.g. "das ghante", "aath", "8 hours".',
       5_000)
     session.current = s

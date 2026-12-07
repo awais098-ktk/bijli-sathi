@@ -142,14 +142,14 @@ export async function parseVoice(transcript: string): Promise<VoiceParse> {
   return body as VoiceParse
 }
 
-/** Server-side TTS — an Urdu voice on browsers that ship none (laptops). */
-export async function ttsAudio(text: string): Promise<Blob | null> {
+/** Server-side TTS — a natural voice on every platform, in the UI's language. */
+export async function ttsAudio(text: string, lang = 'ur'): Promise<Blob | null> {
   let res: Response
   try {
     res = await fetch(`${API_BASE}/api/voice/tts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text.slice(0, 500) }),
+      body: JSON.stringify({ text: text.slice(0, 500), lang }),
       signal: AbortSignal.timeout(30_000),
     })
   } catch {
