@@ -5,7 +5,7 @@ import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadLang, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveLang, saveNickname, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadLang, loadNicknames, loadTheme, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveLang, saveNickname, saveTheme, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, tipsFor } from './tips'
 import { localAnswer } from './qa'
@@ -37,6 +37,18 @@ export function App() {
   const [lang, setLangState] = useState<Lang>(() => { const l = loadLang(); applyLang(l); return l })
   const [uid] = useState(ensureUid)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  // Dark by default; "bright" swaps every --var via [data-theme='light'].
+  const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
+    const t = loadTheme()
+    document.documentElement.dataset.theme = t
+    return t
+  })
+  const setTheme = useCallback((t: 'dark' | 'light') => {
+    document.documentElement.dataset.theme = t
+    saveTheme(t)
+    setThemeState(t)
+  }, [])
   const setLang = useCallback((l: Lang) => { applyLang(l); saveLang(l); setLangState(l) }, [])
   useEffect(() => {
     document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'
@@ -160,8 +172,29 @@ export function App() {
     }
   }, [])
 
-  // The app talks — announce each screen change in Urdu.
+  // Greet on open — "ref number boliye" without any tap. Browsers may block
+  // autoplay before the first gesture: if the voice couldn't play, the very
+  // first tap anywhere delivers the greeting instead (then never again).
   useEffect(() => {
+    let greeted = false
+    const onFirstTap = () => {
+      let speaking = false
+      try { speaking = speechSynthesis.speaking } catch { /* no Web Speech here */ }
+      if (!greeted && !speaking) { greeted = true; void speak(S.greet) }
+    }
+    void speak(S.greet).then((played) => {
+      greeted = played
+      if (!played) window.addEventListener('pointerdown', onFirstTap, { once: true })
+    })
+    return () => window.removeEventListener('pointerdown', onFirstTap)
+  }, [])
+
+  // The app talks — announce each screen change in Urdu.
+  const firstScreen = useRef(true)
+  useEffect(() => {
+    // The greeting already covers the first home screen — don't speak twice.
+    if (firstScreen.current && stage.name === 'home') { firstScreen.current = false; return }
+    firstScreen.current = false
     switch (stage.name) {
       case 'home':
         speak(S.micCta)
@@ -188,7 +221,7 @@ export function App() {
     <header className="top">
       <h1>{S.appName}</h1>
       <p className="tagline">{S.tagline}</p>
-      <button type="button" className="gear" aria-label={S.settings} onClick={() => setMenuOpen(true)}>⚙</button>
+      <button type="button" className="gear" aria-label={S.menu} onClick={() => setMenuOpen(true)}>☰</button>
       {wakeNote && <p className="wake">{S.waking}</p>}
     </header>
 
@@ -308,9 +341,9 @@ export function App() {
 
     {menuOpen && <div className="sheet-bg" onClick={() => setMenuOpen(false)}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <h3>{S.settings}</h3>
+        <h3>{S.menu}</h3>
         <div className="sheet-row">
-          <span>{S.language}</span>
+          <span>🌐 {S.language}</span>
           <div className="seg">
             <button type="button" className={lang === 'ur' ? 'is-on' : ''}
               onClick={() => setLang('ur')}>اردو</button>
@@ -319,9 +352,34 @@ export function App() {
           </div>
         </div>
         <div className="sheet-row">
-          <span>{S.yourId}</span>
+          <span>{theme === 'dark' ? '🌙' : '☀️'} {S.theme}</span>
+          <div className="seg">
+            <button type="button" className={theme === 'dark' ? 'is-on' : ''}
+              onClick={() => setTheme('dark')}>{S.themeDark}</button>
+            <button type="button" className={theme === 'light' ? 'is-on' : ''}
+              onClick={() => setTheme('light')}>{S.themeLight}</button>
+          </div>
+        </div>
+        <button type="button" className="menu-item"
+          onClick={() => { setMenuOpen(false); setGuideOpen(true) }}>
+          ❓ {S.guide}<span className="chev" aria-hidden="true">›</span>
+        </button>
+        <div className="sheet-row">
+          <span>🆔 {S.yourId}</span>
           <code className="uid" dir="ltr">{uid}</code>
         </div>
+      </div>
+    </div>}
+
+    {guideOpen && <div className="sheet-bg" onClick={() => setGuideOpen(false)}>
+      <div className="sheet guide" onClick={(e) => e.stopPropagation()}>
+        <h3>{S.guideTitle}</h3>
+        <p className="guide-intro">{S.guideIntro}</p>
+        <ol className="guide-steps">
+          {S.guideSteps.map((s, i) => <li key={i}>{s}</li>)}
+        </ol>
+        <button type="button" className="primary" style={{ width: '100%' }}
+          onClick={() => setGuideOpen(false)}>{S.close}</button>
       </div>
     </div>}
   </div>

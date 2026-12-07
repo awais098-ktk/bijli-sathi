@@ -134,6 +134,16 @@ export function ensureUid(): string {
   }
 }
 
+const TKEY = 'bs_theme_v1'
+
+export function loadTheme(): 'dark' | 'light' {
+  try { return localStorage.getItem(TKEY) === 'light' ? 'light' : 'dark' } catch { return 'dark' }
+}
+
+export function saveTheme(theme: 'dark' | 'light'): void {
+  try { localStorage.setItem(TKEY, theme) } catch { /* harmless */ }
+}
+
 // ------------------------------------------------ meter nicknames
 
 const NKEY = 'bs_nicknames_v1'

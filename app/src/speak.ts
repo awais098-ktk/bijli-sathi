@@ -34,19 +34,26 @@ async function deviceFallback(text: string, lang: string) {
   } catch { /* no TTS here — silent */ }
 }
 
-export function speak(text: string): void {
-  if (!text.trim()) return
+/** Speaks `text`; resolves true only when audio actually played (or native
+ *  TTS was invoked) — false means "probably silent", e.g. autoplay blocked
+ *  before the first user gesture, so the caller can retry on first tap. */
+export function speak(text: string): Promise<boolean> {
+  if (!text.trim()) return Promise.resolve(false)
   stopVoices()
   const lang = getLang() === 'en' ? 'en-US' : 'ur-PK'
-  void (async () => {
+  return (async () => {
     const blob = await ttsAudio(text, lang.slice(0, 2))
     if (blob) {
       const audio = new Audio(URL.createObjectURL(blob))
       audio.onended = () => { URL.revokeObjectURL(audio.src); if (currentAudio === audio) currentAudio = null }
       currentAudio = audio
-      try { await audio.play(); return } catch { /* autoplay blocked — fall through */ }
+      try { await audio.play(); return true } catch { /* autoplay blocked — fall through */ }
       currentAudio = null
     }
+    if (isNative) {
+      try { await TextToSpeech.speak({ text, lang, rate: 0.95 }); return true } catch { /* fall through */ }
+    }
     await deviceFallback(text, lang)
+    return false
   })()
 }

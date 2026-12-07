@@ -86,6 +86,24 @@ const S_UR = {
   language: 'زبان',
   yourId: 'آپ کی شناخت',
   waking: 'سرور جاگ رہا ہے — ایک منٹ…',
+  menu: 'مینیو',
+  theme: 'تھیم',
+  themeDark: 'ڈارک',
+  themeLight: 'برائٹ',
+  guide: 'یہ ایپ کیسے چلتی ہے؟',
+  guideTitle: 'بجلی ساتھی — رہنمائی',
+  guideIntro: 'یہ ایپ آپ کا بجلی کا بل بول کر بتاتی ہے — پڑھنا لکھنا ضروری نہیں۔ بس مائیک دبائیے اور بولیے۔',
+  guideSteps: [
+    'اپنی بجلی کمپنی چنیے — اوپر فہرست سے (مثلاً آئی ایس سی او، لیسکو، پیسکو)',
+    'بڑا 🎙 بٹن دبائیے اور بل کے کونے پر چھپا 14 ہندسوں کا ریفرنس نمبر بولیے',
+    'نمبر ٹھیک ہو تو "ہاں" بولیے — پھر تصویر میں لکھا کوڈ بولیے یا لکھیے',
+    'آپ کا بل آ جائے گا — رقم، آخری تاریخ، یونٹس سب بول کر سنائے گا',
+    'بل کے بارے میں سوال؟ 🎙 دبا کر پوچھیے — "بل کتنا ہے؟"، "تاریخ گزر گئی؟"',
+    'بل آن لائن نہ ملے تو 📷 بٹن سے بل کی تصویر بھیجیے — ایپ خود پڑھ لے گی',
+    '"آلات" میں پنکھے، فریج، اے سی بتائیے — "مشورے" میں بجلی بچانے کے طریقے ملیں گے',
+  ],
+  close: 'بند کریے',
+  greet: 'اسلام علیکم! بجلی ساتھی میں خوش آمدید — اپنی بجلی کمپنی چنیے اور بل کا چودہ ہندسوں کا ریفرنس نمبر بولیے',
 }
 
 const S_EN: typeof S_UR = {
@@ -169,6 +187,24 @@ const S_EN: typeof S_UR = {
   language: 'Language',
   yourId: 'Your ID',
   waking: 'Server is waking up — a moment…',
+  menu: 'Menu',
+  theme: 'Theme',
+  themeDark: 'Dark',
+  themeLight: 'Bright',
+  guide: 'How does this app work?',
+  guideTitle: 'Bijli Sathi — Guide',
+  guideIntro: 'This app speaks your electricity bill — no reading or typing needed. Just tap the mic and speak.',
+  guideSteps: [
+    'Choose your electricity company — from the list at the top (IESCO, LESCO, PESCO…)',
+    'Tap the big 🎙 button and speak the 14-digit reference number printed on your bill',
+    'Say "yes" if the number is right — then speak or type the code shown in the picture',
+    'Your bill arrives — amount, due date, units, all spoken aloud',
+    'Questions about the bill? Tap 🎙 and ask — "how much is the bill?", "has the date passed?"',
+    'Bill not online? Send a photo of it with the 📷 button — the app reads it itself',
+    'List your fans, fridge, AC on "Appliances" — "Tips" shows how to save electricity',
+  ],
+  close: 'Close',
+  greet: 'Assalam-o-Alaikum! Welcome to Bijli Sathi — choose your electricity company and speak the 14-digit reference number on your bill',
 }
 
 const EX_UR = {

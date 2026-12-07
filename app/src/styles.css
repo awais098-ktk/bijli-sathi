@@ -14,6 +14,19 @@
   --grad: linear-gradient(135deg, #16a34a, #0891b2);
   font-family: 'Noto Naskh Arabic', 'Noto Sans', system-ui, sans-serif;
 }
+:root[data-theme='light'] {
+  --bg: #f2f5fb;
+  --ink: #14213d;
+  --muted: #5b6b85;
+  --accent: #0d9b52;
+  --accent2: #0891b2;
+  --accent-soft: rgba(13, 155, 82, .12);
+  --warn: #b45309;
+  --danger: #dc2626;
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --line: #d8e0ee;
+}
 * { box-sizing: border-box; }
 body {
   margin: 0; color: var(--ink); min-height: 100dvh;
@@ -22,6 +35,14 @@ body {
     radial-gradient(800px 480px at -15% 0%, rgba(34, 197, 94, .16), transparent 55%),
     var(--bg);
 }
+[data-theme='light'] body {
+  background:
+    radial-gradient(1100px 500px at 85% -5%, rgba(34, 211, 238, .15), transparent 60%),
+    radial-gradient(800px 480px at -15% 0%, rgba(13, 155, 82, .12), transparent 55%),
+    var(--bg);
+}
+[data-theme='light'] .card { box-shadow: 0 6px 24px rgba(20, 33, 61, .08); }
+
 .app { max-width: 480px; margin: 0 auto; padding: 20px 18px 96px; min-height: 100dvh; }
 
 .top { text-align: center; margin: 12px 0 24px; position: relative; }
@@ -277,3 +298,20 @@ body {
 }
 .seg button.is-on { background: var(--grad); color: #fff; }
 .uid { font-size: 14px; color: var(--muted); direction: ltr; }
+
+/* Menu item — a full-width row that opens something (e.g. the guide) */
+.menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 15px 4px; font-size: 16px; font-weight: 600; text-align: start;
+  border: 0; border-top: 1px solid var(--line);
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+.menu-item:hover { color: var(--accent); }
+.menu-item .chev { margin-inline-start: auto; color: var(--muted); }
+
+/* User guide — scrollable sheet with numbered steps */
+.sheet.guide { max-height: 82dvh; overflow-y: auto; text-align: start; }
+.guide-intro { margin: 0 0 12px; font-size: 16px; line-height: 1.8; color: var(--ink); }
+.guide-steps { margin: 0 0 16px; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; }
+.guide-steps li { font-size: 15px; line-height: 1.7; color: var(--ink); }
+.guide-steps li::marker { color: var(--accent); font-weight: 700; }
