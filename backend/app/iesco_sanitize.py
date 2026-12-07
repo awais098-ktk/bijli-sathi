@@ -23,7 +23,7 @@ NEVER_READ = {"script", "style", "textarea", "svg", "canvas", "noscript", "ifram
 # Urdu labels repeat the English ones.
 LABEL_TRANSLATIONS = {"ur-lbl", "charges-bd-ur"}
 
-HEADER = ("IESCO online bill. Text taken from the official IESCO bill page; the customer's name, address, "
+HEADER = ("{company} online bill. Text taken from the official {company} bill page; the customer's address, "
           "reference number, consumer ID and meter numbers were removed. Sections are in [brackets]; "
           "table columns are separated by |.")
 
@@ -159,6 +159,19 @@ def _dates(page: _Node) -> list[str]:
     due = _required(box.find("right-section-cell--due"), "due date")
     out.append("Due date: " + _value(_required(due.find("right-main-val"), "due").text()))
     return out
+
+
+def _consumer_name(page: _Node) -> list[str]:
+    """The printed customer name — the one identity the customer wants echoed
+    back (the photo path sends it to the model anyway)."""
+    card = _required(page.find("consumer-detail-card--gbn"), "consumer card")
+    for row in card.find_all("label-row"):
+        label = _clean(row.find("en-lbl").text() if row.find("en-lbl") else "").upper()
+        if label == "NAME":
+            nxt = _next_value(row)
+            if nxt:
+                return ["[Consumer]", "Customer name: " + _value(nxt.text())]
+    return []
 
 
 def _connection(page: _Node) -> list[str]:
@@ -316,7 +329,8 @@ def _identifiers(page: _Node) -> tuple[set[str], set[str]]:
         for row in container.find_all("label-row") if container else []:
             label = _clean(row.find("en-lbl").text() if row.find("en-lbl") else "").upper()
             value = _next_value(row) or (row.parent.find("val-space") if label == "METER NO" else None)
-            if value is None or label in CONNECTION_FIELDS or label in METER_COLUMNS or label in ("PREVIOUS READING", "PRESENT READING"):
+            if value is None or label in CONNECTION_FIELDS or label in METER_COLUMNS or \
+                    label in ("NAME", "PREVIOUS READING", "PRESENT READING"):
                 continue
             text = _clean(value.text())
             digit_groups.update(re.findall(r"\d{5,}", text))
@@ -329,12 +343,12 @@ def _identifiers(page: _Node) -> tuple[set[str], set[str]]:
     return digit_groups, phrases
 
 
-def sanitize(html: str, *, reference: str) -> str:
+def sanitize(html: str, *, reference: str, company: str = "IESCO") -> str:
     """Billing text from the bill page. Raises BillPageUnreadable when it cannot be done safely."""
-    return sanitize_bill(html, reference=reference)[0]
+    return sanitize_bill(html, reference=reference, company=company)[0]
 
 
-def sanitize_bill(html: str, *, reference: str) -> tuple[str, dict]:
+def sanitize_bill(html: str, *, reference: str, company: str = "IESCO") -> tuple[str, dict]:
     """The billing text and the charges layout read from the page (see _layout).
 
     The layout comes from the page's own row order, not from the AI, so the bill
@@ -350,15 +364,16 @@ def sanitize_bill(html: str, *, reference: str) -> tuple[str, dict]:
         page = _required(tree.root.find(element_id="maincontent-1"), "bill container")
         net_lines, net_rows = _net_metering(page)
         charges, layout = _charges(page)
-        sections = [_dates(page), _connection(page), _registers(page, net_rows), net_lines,
-                    charges, _payable(page), _history(page)]
+        sections = [_consumer_name(page), _dates(page), _connection(page), _registers(page, net_rows),
+                    net_lines, charges, _payable(page), _history(page)]
         digit_groups, phrases = _identifiers(page)
     except BillPageUnreadable:
         raise
     except Exception:  # noqa: BLE001 - any parsing surprise means the layout changed
         raise BillPageUnreadable() from None
 
-    text = "\n\n".join([HEADER] + ["\n".join(section) for section in sections if section])
+    text = "\n\n".join([HEADER.format(company=company)]
+                       + ["\n".join(section) for section in sections if section])
 
     # Final identity check, independent of how the text was built.
     digits_only = re.sub(r"\D", "", text)

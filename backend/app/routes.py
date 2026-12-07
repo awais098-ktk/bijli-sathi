@@ -191,7 +191,7 @@ def lookup_bill(body: LookupBody, request: Request):
                 return _refusal(422, "captcha_invalid", "Enter the 4–8 letter code shown in the picture.")
 
         page = iesco_portal.finish_lookup(start, answer)
-        text, charge_layout = iesco_sanitize.sanitize_bill(page, reference=resolved)
+        text, charge_layout = iesco_sanitize.sanitize_bill(page, reference=resolved, company=body.disco.upper())
     except iesco_portal.CaptchaFailed:
         # Fresh session + fresh image so the customer can try the new code.
         try:
@@ -519,10 +519,52 @@ def _tts_text(text: str) -> str:
     text = re.sub(rf'\b{_MONTH_TOKEN}\s*(\d{{2}})\b',
                   lambda m: f"{_UR_MONTHS[m.group(1).upper()]} 20{m.group(2)}",
                   text, flags=re.I)
-    return _MONTH_TOKEN_RE.sub(lambda m: _UR_MONTHS[m.group(1).upper()], text)
+    text = _MONTH_TOKEN_RE.sub(lambda m: _UR_MONTHS[m.group(1).upper()], text)
+    # Digits in Urdu words — the voice mis-groups numerals ("472" read as
+    # "سینتالیس بہتر"), so "472" goes to it as "چار سو بہتر".
+    return _NUM_RE.sub(lambda m: _num_urdu(m.group(0)), text)
 
 
 _MONTH_TOKEN_RE = re.compile(_MONTH_TOKEN, re.I)
+
+# Urdu number words — 0–99 is irregular, so it's a table.
+_UR_NUM = [
+    "صفر", "ایک", "دو", "تین", "چار", "پانچ", "چھ", "سات", "آٹھ", "نو",
+    "دس", "گیارہ", "بارہ", "تیرہ", "چودہ", "پندرہ", "سولہ", "سترہ", "اٹھارہ", "انیس",
+    "بیس", "اکیس", "بائیس", "تئیس", "چوبیس", "پچیس", "چھببیس", "ستائیس", "اٹھائیس", "انتیس",
+    "تیس", "اکتیس", "بتیس", "تینتیس", "چونتیس", "پینتیس", "چھتیس", "سینتیس", "اڑتیس", "انتالیس",
+    "چالیس", "اکتالیس", "بیالیس", "تینتالیس", "چوالیس", "پینتالیس", "چھیالیس", "سینتالیس", "اڑتالیس", "انچاس",
+    "پچاس", "اکیاون", "باون", "ترپن", "چون", "پچپن", "چھپن", "ستاون", "اٹھاون", "انسٹھ",
+    "ساٹھ", "اکسٹھ", "باسٹھ", "ترسٹھ", "چونسٹھ", "پینسٹھ", "چھیاسٹھ", "سڑسٹھ", "اٹھسٹھ", "انہتتر",
+    "ستر", "اکہتر", "بہتر", "تہتر", "چوہتر", "پچھتر", "چھہتر", "ستتر", "اٹھتر", "اناسی",
+    "اسی", "اکیاسی", "بیاسی", "تراسی", "چوراسی", "پچاسی", "چھیاسی", "ستاسی", "اٹھاسی", "نواسی",
+    "نوے", "اکانوے", "بانوے", "ترانوے", "چورانوے", "پچانوے", "چھانوے", "ستانوے", "اٹھانوے", "نانوے",
+]
+_NUM_RE = re.compile(r'\d[\d,]*(?:\.\d+)?')
+
+
+def _ur_int(n: int) -> str:
+    if n < 100:
+        return _UR_NUM[n]
+    if n < 1000:
+        hi, lo = divmod(n, 100)
+        return f"{_UR_NUM[hi]} سو" + (f" {_ur_int(lo)}" if lo else "")
+    if n < 100_000:
+        hi, lo = divmod(n, 1000)
+        return f"{_ur_int(hi)} ہزار" + (f" {_ur_int(lo)}" if lo else "")
+    if n < 10_000_000:
+        hi, lo = divmod(n, 100_000)
+        return f"{_ur_int(hi)} لاکھ" + (f" {_ur_int(lo)}" if lo else "")
+    hi, lo = divmod(n, 10_000_000)
+    return f"{_ur_int(hi)} کروڑ" + (f" {_ur_int(lo)}" if lo else "")
+
+
+def _num_urdu(token: str) -> str:
+    token = token.replace(",", "")
+    if "." in token:
+        whole, frac = token.split(".", 1)
+        return f"{_ur_int(int(whole))} اشاریہ " + " ".join(_UR_NUM[int(c)] for c in frac if c.isdigit())
+    return _ur_int(int(token))
 
 
 @router.post("/voice/tts")
