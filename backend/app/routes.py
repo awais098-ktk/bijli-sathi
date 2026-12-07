@@ -342,7 +342,8 @@ MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
 
 @router.post("/voice/transcribe")
-def transcribe_voice(request: Request, audio: UploadFile = File(...), hint: str = Form(default="")):
+def transcribe_voice(request: Request, audio: UploadFile = File(...),
+                     hint: str = Form(default=""), lang: str = Form(default="")):
     """One short clip → text. Device speech-recognition is weak on Urdu and
     spelled letters, so the app records and we transcribe server-side.
     The clip is piped to OpenAI and discarded — nothing is stored or logged."""
@@ -368,6 +369,7 @@ def transcribe_voice(request: Request, audio: UploadFile = File(...), hint: str 
             file=(audio.filename or "clip.webm", blob,
                   audio.content_type or "application/octet-stream"),
             prompt=(hint or "")[:400] or None,
+            language=(lang or "")[:2] or None,
         )
         return {"text": (result.text or "").strip()}
     except Exception as exc:  # noqa: BLE001 - API errors carry request details; return a generic refusal
@@ -511,9 +513,14 @@ def voice_tts(body: TtsBody, request: Request):
         client = OpenAI(api_key=api_key)
         speech = client.audio.speech.create(
             model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
-            voice=os.getenv("OPENAI_TTS_VOICE", "alloy"),
+            voice=os.getenv("OPENAI_TTS_VOICE", "nova"),
             input=body.text,
             response_format="mp3",
+            instructions=os.getenv("OPENAI_TTS_INSTRUCTIONS",
+                "Speak in natural, warm, clear Urdu (اردو) — a friendly helper "
+                "talking to an ordinary Pakistani electricity customer who may "
+                "be elderly. A little slower than normal conversation, numbers "
+                "and dates pronounced carefully and clearly."),
         )
         return Response(content=speech.content, media_type="audio/mpeg",
                         headers={"Cache-Control": "no-store"})

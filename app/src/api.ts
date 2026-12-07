@@ -70,12 +70,13 @@ export async function lookupBill(
   return body as BillPayload | CaptchaPayload
 }
 
-/** Recorded clip → text via the backend's Whisper call.
+/** Recorded clip → text via the backend's transcription call.
  *  `null` on a network/server failure; '' when it heard nothing. */
-export async function transcribeAudio(blob: Blob, hint: string): Promise<string | null> {
+export async function transcribeAudio(blob: Blob, hint: string, lang = ''): Promise<string | null> {
   const fd = new FormData()
   fd.append('audio', blob, 'clip.webm')
   if (hint) fd.append('hint', hint)
+  if (lang) fd.append('lang', lang)
   let res: Response
   try {
     res = await fetch(`${API_BASE}/api/voice/transcribe`, {

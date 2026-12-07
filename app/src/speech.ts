@@ -39,7 +39,7 @@ export function listen(
   hint = '',
   autoStopMs = 30_000,
 ): SpeechSession {
-  if (hasRecorder) return recorderListen(onPartial, hint, autoStopMs)
+  if (hasRecorder) return recorderListen(onPartial, hint, autoStopMs, lang.slice(0, 2))
   return webListen(lang, onPartial)
 }
 
@@ -68,7 +68,7 @@ function webListen(lang: string, onPartial: (text: string) => void): SpeechSessi
   return { stop: () => rec.stop(), done }
 }
 
-function recorderListen(onPartial: (text: string) => void, hint: string, autoStopMs: number): SpeechSession {
+function recorderListen(onPartial: (text: string) => void, hint: string, autoStopMs: number, lang = ''): SpeechSession {
   let resolveDone: (o: MicOutcome) => void = () => {}
   let settled = false
   let recorder: MediaRecorder | undefined
@@ -106,7 +106,7 @@ function recorderListen(onPartial: (text: string) => void, hint: string, autoSto
       recorder.onstop = () => {
         const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' })
         onPartial('…')
-        void transcribeAudio(blob, hint).then((text) =>
+        void transcribeAudio(blob, hint, lang).then((text) =>
           finish(text === null ? { text: '', error: 'offline' }
                                 : text.trim() ? { text } : { text: '', error: 'heard-nothing' }))
       }
