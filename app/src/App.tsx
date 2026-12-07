@@ -8,6 +8,7 @@ import { listen, speechSupported, type SpeechSession } from './speech'
 import { applianceId, billKey, loadActiveBillKey, loadAppliances, loadBills, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveNickname, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, tipsFor } from './tips'
+import { localAnswer } from './qa'
 import { A, C, EX, S, TABS, TP, U } from './strings'
 
 type Stage =
@@ -450,7 +451,10 @@ function BillView({ saved, bills, appliances, onBack }: {
   const askSession = useRef<SpeechSession | null>(null)
 
   const ask = useCallback(async (q: string) => {
-    setAsking(true); setAnswer(''); setAskErr('')
+    setAnswer(''); setAskErr('')
+    const local = localAnswer(q, saved, appliances)
+    if (local) { setAnswer(local); speak(local); return }
+    setAsking(true)
     try {
       const r = await askVoice(q, billContext(saved, appliances))
       setAnswer(r.answer)
