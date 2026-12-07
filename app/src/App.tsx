@@ -163,7 +163,7 @@ export function App() {
       case 'bill': {
         const b = stage.saved.bill
         const name = String(stage.saved.data?.customer_name ?? '')
-        speak(`${name ? `${name} — ` : ''}${S.yourBill} — ${b.amount_due_pkr ?? ''} ${S.rupees} — ${S.dueDate} ${b.due_date ?? ''}${b.payable_after_due_pkr != null ? ` — ${S.afterDueLabel} ${b.payable_after_due_pkr}` : ''}`)
+        speak(`${name ? `${name} — ` : ''}${S.yourBill} — ${b.amount_due_pkr ?? ''} ${S.rupees} — ${S.dueDate} ${b.due_date ?? ''}${b.units_kwh != null ? ` — ${S.units} ${b.units_kwh}` : ''}${b.payable_after_due_pkr != null ? ` — ${S.afterDueLabel} ${b.payable_after_due_pkr}` : ''}`)
         break
       }
       case 'error':
@@ -362,7 +362,7 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
     if (!speechSupported || busy) return
     const s = listen('en-US', (text) => setCode(captchaCharsOf(text)),
       'The speaker spells out a six character captcha code as letter names and digits, like "em el you three es gee".',
-      7_000)
+      10_000)
     session.current = s
     setHearing(true)
     void s.done.then((out) => {

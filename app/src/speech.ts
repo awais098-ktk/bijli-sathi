@@ -103,6 +103,12 @@ function recorderListen(onPartial: (text: string) => void, hint: string, autoSto
     try {
       recorder = new MediaRecorder(stream)
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
+      // The window counts from when recording ACTUALLY starts — getUserMedia
+      // and the permission dialog can eat seconds before that, which was
+      // cutting the last spoken digits on slow first-time grants.
+      recorder.onstart = () => {
+        setTimeout(() => { try { recorder?.stop() } catch { /* already off */ } }, autoStopMs)
+      }
       recorder.onstop = () => {
         const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' })
         onPartial('…')
@@ -116,9 +122,6 @@ function recorderListen(onPartial: (text: string) => void, hint: string, autoSto
     }
   })()
 
-  // One tap, one phrase: stop on our own after the expected utterance length —
-  // users shouldn't have to tap again before the code/digits get processed.
-  setTimeout(() => { try { recorder?.stop() } catch { /* not started yet */ } }, autoStopMs)
   return {
     stop: () => {
       if (recorder && recorder.state !== 'inactive') {
