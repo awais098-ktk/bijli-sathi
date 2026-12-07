@@ -72,19 +72,14 @@ jobs:
   # The same build as a web app on GitHub Pages — laptop/browser testing
   # without installing the APK. Mic uses the browser's speech API; typing
   # always works. Enable once: repo Settings → Pages → Source = GitHub Actions.
-  web:
+  # Build and deploy are separate jobs: the pages artifact API is eventually
+  # consistent, and deploy-pages inside the same job raced ahead of the
+  # upload becoming visible ("No artifacts named github-pages").
+  web-build:
     runs-on: ubuntu-latest
     permissions:
       contents: read   # private repo — checkout needs this; declaring any
                        # permission without it drops contents to none
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
@@ -106,5 +101,19 @@ jobs:
         with:
           path: app/dist
 
+  web-deploy:
+    needs: web-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
