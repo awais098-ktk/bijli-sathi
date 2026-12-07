@@ -150,6 +150,30 @@ body {
 
 .saved { margin-top: 28px; }
 .saved h2 { font-size: 17px; color: var(--muted); margin: 0 0 10px; }
+
+/* "My bills" folds into a dropdown — one tap opens the list */
+.saved-dd summary {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 16px; font-size: 17px; font-weight: 700;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  cursor: pointer; list-style: none;
+}
+.saved-dd summary::-webkit-details-marker { display: none; }
+.saved-dd summary::after {
+  content: '▾'; margin-inline-start: auto; color: var(--muted);
+  transition: transform .15s ease;
+}
+.saved-dd[open] summary::after { transform: rotate(180deg); }
+.dd-count {
+  min-width: 26px; padding: 1px 8px; font-size: 13px; font-weight: 700; text-align: center;
+  background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+}
+.saved-list { margin-top: 10px; }
+.saved-select {
+  width: 100%; padding: 12px 14px; font-size: 16px; font-weight: 600;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card-solid); color: var(--ink); cursor: pointer;
+}
 .saved-item {
   display: flex; align-items: center; gap: 12px; width: 100%;
   padding: 14px 16px; margin-bottom: 8px; text-align: start;

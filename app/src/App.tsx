@@ -260,8 +260,9 @@ export function App() {
         <p className="hint">{S.photoHint}</p>
         {photoErr && <p className="warn">{photoErr}</p>}
       </div>
-      {bills.length > 0 && <section className="saved">
-        <h2>{S.myBills}</h2>
+      {bills.length > 0 && <details className="saved saved-dd">
+        <summary><span>{S.myBills}</span><span className="dd-count">{bills.length}</span></summary>
+        <div className="saved-list">
         {bills.map((b) => <div key={`${b.refNumber}-${b.bill.month}`} className="saved-row">
           {nickEdit === b.refNumber
             ? <div className="nick-edit">
@@ -296,7 +297,8 @@ export function App() {
                 }}>🗑</button>
             </>}
         </div>)}
-      </section>}
+        </div>
+      </details>}
     </>}
 
     {tab === 'bill' && stage.name === 'confirm' && <ConfirmView digits={stage.digits} ru={stage.ru}
@@ -775,11 +777,13 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
       {!bills.length && <section className="card center"><p className="err-text">{A.needBillFirst}</p></section>}
       {bills.length > 1 && <div className="bill-picker">
         <p className="hint" style={{ margin: '0 0 2px' }}>{A.meterLabel}</p>
-        {bills.map((b) => <button key={billKey(b)} type="button"
-          className={`bill-chip${active && billKey(b) === billKey(active) ? ' is-on' : ''}`}
-          onClick={() => onPickBill(billKey(b))}>
-          {b.bill.month} <small dir="auto">{meterName(b.refNumber)}</small>
-        </button>)}
+        <select className="saved-select" dir="auto"
+          value={active ? billKey(active) : ''}
+          onChange={(e) => onPickBill(e.currentTarget.value)}>
+          {bills.map((b) => <option key={billKey(b)} value={billKey(b)}>
+            {b.bill.month} — {meterName(b.refNumber)}
+          </option>)}
+        </select>
       </div>}
       {meterRef && <button type="button" className={`mic${hearing ? ' is-live' : ''}`} onClick={toggleMic}>
         <span className="mic-icon">{hearing ? '◼' : '🎙'}</span>
