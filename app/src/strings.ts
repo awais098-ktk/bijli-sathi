@@ -75,7 +75,26 @@ export const S = {
   photoBill: '📷 تصویر والا بل',
   delBill: 'ہٹائیے',
   delConfirm: 'یہ بل ہٹا دیں؟',
+  discoLabel: 'آپ کی بجلی کمپنی',
 } as const
+
+/** The PITC companies the portal serves — Karachi's K-Electric is a separate
+ *  system, not listed here. */
+export const DISCOS: { id: string; name: string }[] = [
+  { id: 'iesco', name: 'آئی ایس سی او — اسلام‌آباد' },
+  { id: 'lesco', name: 'لیسکو — لاہور' },
+  { id: 'gepco', name: 'جپکو — گوجرانوالہ' },
+  { id: 'fesco', name: 'فیسکو — فیصل آباد' },
+  { id: 'mepco', name: 'میپکو — ملتان' },
+  { id: 'pesco', name: 'پیسکو — پشاور' },
+  { id: 'hazeco', name: 'ہازیکو — ہزارہ' },
+  { id: 'hesco', name: 'ہیسکو — حیدرآباد' },
+  { id: 'sepco', name: 'سیپکو — سکھر' },
+  { id: 'qesco', name: 'کیسکو — کوئٹہ' },
+  { id: 'tesco', name: 'ٹیسکو — قبائلی' },
+]
+
+export const discoName = (id: string | undefined) => DISCOS.find((d) => d.id === id)?.name ?? ''
 
 /** "بل سمجھیے" — the plain-Urdu explainer of what is printed on the bill. */
 export const EX = {

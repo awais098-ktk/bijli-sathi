@@ -20,6 +20,8 @@ export interface BillPayload {
   reference_number?: string
   /** Set only when the number the customer gave was an old-format one. */
   resolved_reference?: string | null
+  /** Which distribution company served this bill (PITC portal slug). */
+  disco?: string
 }
 
 /** The IESCO portal needs the customer to read a captcha — returned instead of the bill. */
@@ -50,6 +52,7 @@ export async function lookupBill(
   ruCode: 'U' | 'R',
   sessionId?: string,
   captchaAnswer?: string,
+  disco = 'iesco',
 ): Promise<BillPayload | CaptchaPayload> {
   let res: Response
   try {
@@ -57,7 +60,7 @@ export async function lookupBill(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        reference_number: referenceNumber, ru_code: ruCode,
+        reference_number: referenceNumber, ru_code: ruCode, disco,
         session_id: sessionId ?? null, captcha_answer: captchaAnswer ?? null,
       }),
       signal: AbortSignal.timeout(60_000),

@@ -5,11 +5,11 @@ import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, billKey, deleteBill, loadActiveBillKey, loadAppliances, loadBills, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveNickname, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, deleteBill, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveNickname, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, tipsFor } from './tips'
 import { localAnswer } from './qa'
-import { A, C, EX, S, TABS, TP, U } from './strings'
+import { A, C, DISCOS, discoName, EX, S, TABS, TP, U } from './strings'
 
 type Stage =
   | { name: 'home' }
@@ -31,6 +31,8 @@ export function App() {
   const [appliances, setAppliances] = useState<Appliance[]>([])
   // The bill "units" is about — the one the customer last opened.
   const [activeBill, setActiveBill] = useState<string | null>(loadActiveBillKey())
+  const [disco, setDiscoState] = useState(loadDisco())
+  const setDisco = useCallback((d: string) => { setDiscoState(d); saveDisco(d) }, [])
   const [wakeNote, setWakeNote] = useState(false)
   const [nicks, setNicks] = useState<Record<string, string>>(loadNicknames)
   const [photoBusy, setPhotoBusy] = useState(false)
@@ -106,7 +108,7 @@ export function App() {
     inFlight.current = true
     if (!sessionId) setStage({ name: 'fetching', digits, ru })
     try {
-      const payload = await lookupBill(digits, ru, sessionId, captchaAnswer)
+      const payload = await lookupBill(digits, ru, sessionId, captchaAnswer, disco)
       if (isCaptcha(payload)) {
         setStage({ name: 'captcha', digits, ru, sessionId: payload.session_id, image: payload.captcha_image,
           retry: payload.code === 'captcha_retry', resolved: payload.resolved_reference ?? undefined })
@@ -126,7 +128,7 @@ export function App() {
     } finally {
       inFlight.current = false
     }
-  }, [])
+  }, [disco])
 
   // Paper-bill fallback — photo/scan/PDF through the same extraction.
   const uploadPhoto = useCallback(async (f: File) => {
@@ -181,6 +183,12 @@ export function App() {
     </header>
 
     {tab === 'bill' && stage.name === 'home' && <>
+      <label className="disco-pick">
+        <span className="disco-label">{S.discoLabel}</span>
+        <select value={disco} onChange={(e) => setDisco(e.currentTarget.value)}>
+          {DISCOS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      </label>
       <button type="button" className={`mic${listening ? ' is-live' : ''}`} onClick={toggleMic}
         aria-label={listening ? S.stop : S.micCta}>
         <span className="mic-icon">{listening ? '◼' : '🎙'}</span>
@@ -232,6 +240,7 @@ export function App() {
                 {b.data?.customer_name ? <em className="saved-name">{String(b.data.customer_name)}</em> : null}
                 <span>{b.bill.amount_due_pkr != null ? `${b.bill.amount_due_pkr} ${S.rupees}` : ''}</span>
                 <small dir="ltr">{nicks[b.refNumber] ? `${b.bill.month ?? ''} · ${refLabel(b.refNumber)}` : refLabel(b.refNumber)}</small>
+                {b.disco && b.disco !== 'iesco' && <small dir="auto" className="saved-disco">{discoName(b.disco)}</small>}
               </button>
               <button type="button" className="nick-btn" aria-label="نام"
                 onClick={() => { setNickEdit(b.refNumber); setNickVal(nicks[b.refNumber] ?? '') }}>✎</button>

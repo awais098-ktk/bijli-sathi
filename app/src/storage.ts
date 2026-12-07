@@ -9,6 +9,8 @@ export interface SavedBill {
   /** Online bills only — the printed charge list; absent on photo bills and
    *  older saves. Used by the "بل سمجھیے" explainer. */
   layout?: BillPayload['charge_layout']
+  /** Which company served this bill (PITC slug); absent on older saves. */
+  disco?: string
 }
 
 const KEY = 'bs_bills_v1'
@@ -24,7 +26,7 @@ export function loadBills(): SavedBill[] {
 }
 
 export function saveBill(refNumber: string, payload: BillPayload): SavedBill[] {
-  const entry: SavedBill = { refNumber, fetchedAt: new Date().toISOString(), bill: payload.bill, data: payload.data, layout: payload.charge_layout ?? undefined }
+  const entry: SavedBill = { refNumber, fetchedAt: new Date().toISOString(), bill: payload.bill, data: payload.data, layout: payload.charge_layout ?? undefined, disco: payload.disco }
   const rest = loadBills().filter((b) => !(b.refNumber === refNumber && b.bill.month === payload.bill.month))
   const next = [entry, ...rest].slice(0, 24)
   localStorage.setItem(KEY, JSON.stringify(next))
@@ -90,6 +92,18 @@ export function loadActiveBillKey(): string | null {
 
 export function saveActiveBillKey(key: string): void {
   try { localStorage.setItem(BKEY, key) } catch { /* storage full — harmless */ }
+}
+
+// ------------------------------------------------ chosen electricity company
+
+const DKEY = 'bs_disco_v1'
+
+export function loadDisco(): string {
+  try { return localStorage.getItem(DKEY) || 'iesco' } catch { return 'iesco' }
+}
+
+export function saveDisco(disco: string): void {
+  try { localStorage.setItem(DKEY, disco) } catch { /* harmless */ }
 }
 
 // ------------------------------------------------ meter nicknames

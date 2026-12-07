@@ -121,6 +121,7 @@ class LookupBody(BaseModel):
 
     reference_number: str = Field(min_length=1, max_length=40)
     ru_code: Literal["U", "R"] = "U"
+    disco: str = "iesco"
     session_id: str | None = Field(default=None, max_length=64)
     captcha_answer: str | None = Field(default=None, max_length=12)
 
@@ -151,6 +152,7 @@ def lookup_bill(body: LookupBody, request: Request):
     ip = request.client.host if request.client else "unknown"
     try:
         reference = iesco_portal.normalize_reference(body.reference_number)
+        iesco_portal.search_path(body.disco)  # validates the company whitelist
     except ValueError:
         return _refusal(422, "invalid_reference", INVALID_REFERENCE_MESSAGE)
 
@@ -160,7 +162,7 @@ def lookup_bill(body: LookupBody, request: Request):
 
     # IESCO renumbered consumers: a number read from an old bill maps to the
     # current one. Sessions and the portal lookup use the resolved number.
-    resolved = iesco_refresolve.resolve_reference(reference)
+    resolved = iesco_refresolve.resolve_reference(reference) if body.disco == "iesco" else reference
 
     start = _find_session(body, resolved)
     if isinstance(start, JSONResponse):
@@ -169,7 +171,7 @@ def lookup_bill(body: LookupBody, request: Request):
     try:
         # Phase 1: no parked session yet — open the portal session and show the captcha.
         if start is None:
-            start = iesco_portal.start_lookup(resolved, body.ru_code, transport=get_portal_transport())
+            start = iesco_portal.start_lookup(resolved, body.ru_code, body.disco, transport=get_portal_transport())
             if start.captcha_path is not None:
                 try:
                     image = iesco_portal.captcha_image(start)
@@ -193,7 +195,7 @@ def lookup_bill(body: LookupBody, request: Request):
     except iesco_portal.CaptchaFailed:
         # Fresh session + fresh image so the customer can try the new code.
         try:
-            start = iesco_portal.start_lookup(resolved, body.ru_code, transport=get_portal_transport())
+            start = iesco_portal.start_lookup(resolved, body.ru_code, body.disco, transport=get_portal_transport())
             image = iesco_portal.captcha_image(start)
             sid = _sessions.put(start)
             payload = _captcha_payload(sid, image, retry=True)
@@ -238,6 +240,7 @@ def lookup_bill(body: LookupBody, request: Request):
         "issue_date": data.get("issue_date"),
     }
     return {"bill": bill, "data": data, "charge_layout": charge_layout, "model": result.get("model"),
+            "disco": body.disco,
             "reference_number": resolved, "resolved_reference": resolved if resolved != reference else None}
 
 

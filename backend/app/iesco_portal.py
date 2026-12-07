@@ -36,8 +36,25 @@ for _name in ("httpx", "httpcore"):
 
 HOST = "bill.pitc.com.pk"
 BASE_URL = f"https://{HOST}"
-SEARCH_PATH = "/iescobill"
-BILL_PATH = "/iescobill/general"
+
+# Every government distribution company runs the same PITC portal; only the
+# path slug differs. Whitelist — a request never picks the path itself.
+# (Karachi's K-Electric is a private utility on its own site — not here.)
+DISCO_PATHS = {
+    "iesco": "/iescobill", "lesco": "/lescobill", "gepco": "/gepcobill",
+    "fesco": "/fescobill", "mepco": "/mepcobill", "pesco": "/pescobill",
+    "hesco": "/hescobill", "hazeco": "/hazecobill", "sepco": "/sepcobill",
+    "qesco": "/qescobill", "tesco": "/tescobill",
+}
+DEFAULT_DISCO = "iesco"
+
+
+def search_path(disco: str) -> str:
+    """The company's search-form path; raises ValueError for an unknown name."""
+    try:
+        return DISCO_PATHS[disco]
+    except KeyError:
+        raise ValueError("unknown company") from None
 
 TIMEOUT = httpx.Timeout(connect=5.0, read=15.0, write=10.0, pool=5.0)
 TOTAL_SECONDS = 30.0
@@ -208,9 +225,11 @@ class _Session:
     """One lookup's client: fixed host, own cookies, deadline and size cap."""
 
     def __init__(self, transport: httpx.BaseTransport | None, clock: Callable[[], float],
-                 seconds: float = TOTAL_SECONDS):
+                 seconds: float = TOTAL_SECONDS, search: str = "/iescobill"):
         self.clock = clock
         self.deadline = clock() + seconds
+        self.search_path = search
+        self.bill_path = f"{search}/general"
         self.client = httpx.Client(
             base_url=BASE_URL, transport=transport, follow_redirects=False, timeout=TIMEOUT, trust_env=False,
             headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en"},
@@ -259,7 +278,7 @@ class _Session:
             return bytes(body)
 
 
-def _redirect_target(current: str, location: str | None, reference: str) -> str:
+def _redirect_target(current: str, location: str | None, reference: str, session: "_Session") -> str:
     """Where a redirect may go: only the search form or this reference's bill, on the same host."""
     if not location:
         raise UnexpectedPage()
@@ -267,13 +286,13 @@ def _redirect_target(current: str, location: str | None, reference: str) -> str:
     if target.scheme != "https" or target.hostname != HOST or target.port not in (None, 443) or target.username or target.password:
         raise UnexpectedPage()
     path = target.path.rstrip("/") or "/"
-    if path.lower() == SEARCH_PATH and not target.query:
-        return SEARCH_PATH
-    if path.lower() == BILL_PATH:
+    if path.lower() == session.search_path and not target.query:
+        return session.search_path
+    if path.lower() == session.bill_path:
         query = parse_qs(target.query, keep_blank_values=True)
         # Only the reference that was searched: never a different customer's bill.
         if set(query) == {"refno"} and query["refno"] == [reference]:
-            return f"{BILL_PATH}?refno={reference}"
+            return f"{session.bill_path}?refno={reference}"
     raise UnexpectedPage()
 
 
@@ -290,7 +309,7 @@ def _follow(session: _Session, reply: _Reply, reference: str) -> _Reply:
         if not 300 <= reply.status < 400:
             return reply
         current = f"{BASE_URL}{reply.path}" + (f"?{reply.query}" if reply.query else "")
-        reply = session.send("GET", _redirect_target(current, reply.location, reference))
+        reply = session.send("GET", _redirect_target(current, reply.location, reference, session))
     raise UnexpectedPage()
 
 
@@ -317,16 +336,17 @@ def _check_form(form: _FormPage, html: str) -> str | None:
     return url
 
 
-def fetch_bill_page(reference: str, ru_code: str, *, transport: httpx.BaseTransport | None = None,
+def fetch_bill_page(reference: str, ru_code: str, disco: str = DEFAULT_DISCO,
+                    *, transport: httpx.BaseTransport | None = None,
                     clock: Callable[[], float] = time.monotonic) -> str:
     """The bill page HTML for a valid reference, or a LookupError. Never logs the reference or the page."""
     reference = normalize_reference(reference)
     ru_value = ru_form_value(ru_code)
-    session = _Session(transport, clock)
+    session = _Session(transport, clock, search=search_path(disco))
     step = "form"
     try:
-        form_reply = _follow(session, session.send("GET", SEARCH_PATH), reference)
-        if form_reply.path.rstrip("/").lower() != SEARCH_PATH:
+        form_reply = _follow(session, session.send("GET", session.search_path), reference)
+        if form_reply.path.rstrip("/").lower() != session.search_path:
             raise UnexpectedPage()
         form = read_form(form_reply.text)
         if _check_form(form, form_reply.text) is not None:
@@ -336,8 +356,8 @@ def fetch_bill_page(reference: str, ru_code: str, *, transport: httpx.BaseTransp
         step = "search"
         fields = dict(form.hidden)
         fields.update(rbSearchByList="refno", searchTextBox=reference, ruCodeTextBox=ru_value, btnSearch="Search")
-        reply = session.send("POST", SEARCH_PATH, data=fields,
-                             headers={"Referer": f"{BASE_URL}{SEARCH_PATH}", "Origin": BASE_URL})
+        reply = session.send("POST", session.search_path, data=fields,
+                             headers={"Referer": f"{BASE_URL}{session.search_path}", "Origin": BASE_URL})
         reply = _follow(session, reply, reference)
 
         step = "bill"
@@ -384,16 +404,17 @@ class LookupStart:
     captcha_path: str | None
 
 
-def start_lookup(reference: str, ru_code: str, *, transport: httpx.BaseTransport | None = None,
+def start_lookup(reference: str, ru_code: str, disco: str = DEFAULT_DISCO,
+                 *, transport: httpx.BaseTransport | None = None,
                  clock: Callable[[], float] = time.monotonic) -> LookupStart:
     """Open a session and load the search form. The caller keeps the returned session
     until finish_lookup — it must not live past INTERACTIVE_SECONDS."""
     reference = normalize_reference(reference)
     ru_value = ru_form_value(ru_code)
-    session = _Session(transport, clock, INTERACTIVE_SECONDS)
+    session = _Session(transport, clock, INTERACTIVE_SECONDS, search=search_path(disco))
     try:
-        form_reply = _follow(session, session.send("GET", SEARCH_PATH), reference)
-        if form_reply.path.rstrip("/").lower() != SEARCH_PATH:
+        form_reply = _follow(session, session.send("GET", session.search_path), reference)
+        if form_reply.path.rstrip("/").lower() != session.search_path:
             raise UnexpectedPage()
         form = read_form(form_reply.text)
         captcha_path = _check_form(form, form_reply.text)
@@ -422,8 +443,8 @@ def finish_lookup(start: LookupStart, captcha_answer: str | None) -> str:
             if not captcha_answer or not captcha_answer.strip():
                 raise CaptchaFailed()
             fields[CAPTCHA_FIELD] = captcha_answer.strip()
-        reply = session.send("POST", SEARCH_PATH, data=fields,
-                             headers={"Referer": f"{BASE_URL}{SEARCH_PATH}", "Origin": BASE_URL})
+        reply = session.send("POST", session.search_path, data=fields,
+                             headers={"Referer": f"{BASE_URL}{session.search_path}", "Origin": BASE_URL})
         reply = _follow(session, reply, start.reference)
 
         step = "bill"
