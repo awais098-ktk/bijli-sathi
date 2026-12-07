@@ -31,6 +31,12 @@ export function saveBill(refNumber: string, payload: BillPayload): SavedBill[] {
   return next
 }
 
+export function deleteBill(refNumber: string, month: string | null): SavedBill[] {
+  const next = loadBills().filter((b) => !(b.refNumber === refNumber && b.bill.month === month))
+  localStorage.setItem(KEY, JSON.stringify(next))
+  return next
+}
+
 // ------------------------------------------------------------ appliances (M4)
 
 export interface Appliance {

@@ -72,6 +72,9 @@ export const S = {
   photoNoRef: 'تصویر سے نمبر نہیں ملا — بل الگ محفوظ ہوا',
   nickPlaceholder: 'نام لکھیے — جیسے: گھر، دکان',
   nickSave: '✓',
+  photoBill: '📷 تصویر والا بل',
+  delBill: 'ہٹائیے',
+  delConfirm: 'یہ بل ہٹا دیں؟',
 } as const
 
 /** "بل سمجھیے" — the plain-Urdu explainer of what is printed on the bill. */

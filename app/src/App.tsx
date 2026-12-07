@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type ParsedAppliance } from './api'
+import { askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { matchCatalog } from './catalog'
 import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, billKey, loadActiveBillKey, loadAppliances, loadBills, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveNickname, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, deleteBill, loadActiveBillKey, loadAppliances, loadBills, loadNicknames, saveActiveBillKey, saveAppliances, saveBill, saveNickname, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, tipsFor } from './tips'
 import { localAnswer } from './qa'
@@ -40,7 +40,7 @@ export function App() {
   const session = useRef<SpeechSession | null>(null)
 
   /** What to call a meter — the family nickname when set, else the ref. */
-  const meterName = useCallback((ref: string) => nicks[ref] ?? formatRef(ref), [nicks])
+  const meterName = useCallback((ref: string) => nicks[ref] ?? refLabel(ref), [nicks])
 
   useEffect(() => {
     const bs = loadBills()
@@ -134,7 +134,7 @@ export function App() {
     setPhotoErr('')
     try {
       const payload = await uploadBillPhoto(f)
-      const ref = payload.reference_number ?? `photo-${Date.now().toString(36)}`
+      const ref = photoKeyOf(payload)
       const updated = saveBill(ref, payload)
       setBills(updated)
       const saved = updated.find((b) => b.refNumber === ref && b.bill.month === payload.bill.month) ?? updated[0]
@@ -231,10 +231,17 @@ export function App() {
                 <strong>{nicks[b.refNumber] ?? b.bill.month ?? '—'}</strong>
                 {b.data?.customer_name ? <em className="saved-name">{String(b.data.customer_name)}</em> : null}
                 <span>{b.bill.amount_due_pkr != null ? `${b.bill.amount_due_pkr} ${S.rupees}` : ''}</span>
-                <small dir="ltr">{nicks[b.refNumber] ? `${b.bill.month ?? ''} · ${formatRef(b.refNumber)}` : formatRef(b.refNumber)}</small>
+                <small dir="ltr">{nicks[b.refNumber] ? `${b.bill.month ?? ''} · ${refLabel(b.refNumber)}` : refLabel(b.refNumber)}</small>
               </button>
               <button type="button" className="nick-btn" aria-label="نام"
                 onClick={() => { setNickEdit(b.refNumber); setNickVal(nicks[b.refNumber] ?? '') }}>✎</button>
+              <button type="button" className="nick-btn del-btn" aria-label={S.delBill}
+                onClick={() => {
+                  if (!window.confirm(S.delConfirm)) return
+                  const next = deleteBill(b.refNumber, b.bill.month)
+                  setBills(next)
+                  if (activeBill === billKey(b)) { setActiveBill(next[0] ? billKey(next[0]) : null); saveActiveBillKey(next[0] ? billKey(next[0]) : '') }
+                }}>🗑</button>
             </>}
         </div>)}
       </section>}
@@ -396,6 +403,20 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
     </div>
   </section>
 }
+
+// A photo read is only trusted as an identity when the reference came out in
+// the real 14-digit shape — photo OCR scrambles it too often to key off.
+// Otherwise the bill keys off who/when/how-much, so re-uploading the same
+// paper bill updates one entry instead of stacking misread duplicates.
+function photoKeyOf(p: BillPayload): string {
+  const digits = (p.reference_number ?? '').replace(/\D/g, '')
+  if (digits.length === 14) return p.reference_number!
+  const name = String(p.data?.customer_name ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+  return `photo|${name}|${p.bill.month ?? ''}|${p.bill.amount_due_pkr ?? ''}`
+}
+
+/** Display form of any stored key — photo keys aren't printable references. */
+const refLabel = (r: string) => r.startsWith('photo|') ? S.photoBill : formatRef(r)
 
 /** What the assistant is allowed to know — the extracted bill plus this
  *  meter's appliance estimates. Nothing else is sent. */
