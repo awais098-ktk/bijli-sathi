@@ -142,6 +142,23 @@ export async function parseVoice(transcript: string): Promise<VoiceParse> {
   return body as VoiceParse
 }
 
+/** A room photo → the same appliance list the voice parse returns. */
+export async function appliancePhoto(file: File): Promise<VoiceParse> {
+  const fd = new FormData()
+  fd.append('file', file, file.name || 'room.jpg')
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/voice/appliances-photo`, {
+      method: 'POST', body: fd, signal: AbortSignal.timeout(90_000),
+    })
+  } catch {
+    throw { code: 'offline', detail: '' } as ApiError
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
+  return body as VoiceParse
+}
+
 /** Server-side TTS — a natural voice on every platform, in the UI's language. */
 export async function ttsAudio(text: string, lang = 'ur'): Promise<Blob | null> {
   let res: Response

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
+import { appliancePhoto, askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { matchCatalog } from './catalog'
 import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
@@ -718,6 +718,28 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     })
   }, [hearing])
 
+  // A room photo goes through the same review → hours flow as a spoken list.
+  const scanPhoto = useCallback(async (f: File) => {
+    setErr('')
+    setAstage('parsing')
+    try {
+      const parsed = await appliancePhoto(f)
+      const real = parsed.items.filter((i) => i.name.trim())
+      if (!real.length) {
+        setErr(A.noItems)
+        setAstage('list')
+        return
+      }
+      setHeard(parsed.heard)
+      setItems(real)
+      setAstage('review')
+    } catch (e) {
+      const errObj = e as ApiError
+      setErr(S.errors[errObj.code] ?? A.parseFailed)
+      setAstage('list')
+    }
+  }, [])
+
   // Talk through the flow: review echoes what was heard; hours asks each item.
   useEffect(() => {
     if (astage === 'review' && items.length) {
@@ -790,6 +812,18 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         <span className="mic-label">{hearing ? S.listening : A.micCta}</span>
         <span className="mic-hint">{A.micHint}</span>
       </button>}
+      {meterRef && <div className="photo-row">
+        <label className="photo-btn">
+          {A.photoCta}
+          <input type="file" accept="image/*" capture="environment" hidden
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (f) void scanPhoto(f)
+            }}/>
+        </label>
+        <p className="hint">{A.photoHint}</p>
+      </div>}
       {err && <p className="warn">{err}</p>}
       {note && <p className="hint">{note}</p>}
       <UnitsSummary bills={bills} appliances={mine} activeKey={activeBillKey} />

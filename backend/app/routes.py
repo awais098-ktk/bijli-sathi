@@ -437,6 +437,28 @@ Extract each appliance they mention:
 
 intent is 'add_appliances' when the user lists appliances to add; 'other' when they said something else (a question, a correction, unrelated words)."""
 
+APPLIANCE_PHOTO_INSTRUCTIONS = """You see a photo taken inside a Pakistani home. List every electric appliance actually visible in it.
+
+- name: short canonical English name — 'ceiling fan', 'pedestal fan', 'fridge', 'freezer', 'AC 1.5 ton' (tonnage only if clearly marked on the unit), 'TV', 'washing machine', 'water motor', 'iron', 'microwave', 'oven', 'LED bulb', 'tube light', 'phone charger', 'laptop', 'computer', 'water dispenser', 'air cooler', 'heater', 'UPS/inverter'.
+- quantity: count each visible unit separately (two fans in frame → quantity 2). Default 1.
+- watts and hours_per_day: always null — a photo cannot reveal either.
+- heard: a short English restatement, e.g. '2 ceiling fan, 1 fridge, 1 TV'.
+
+intent is 'add_appliances' when at least one appliance is visible; 'other' when the photo shows none.
+
+Count ONLY appliances actually visible — never invent ones that might be in other rooms."""
+
+
+def _clamp_appliance_items(data: dict) -> dict:
+    """Clamp quantities to something sane — a misread must never create 900 fans."""
+    for item in data["items"]:
+        if isinstance(item, dict):
+            for key, lo, hi in (("quantity", 0, 50), ("watts", 0, 10_000), ("hours_per_day", 0, 24)):
+                value = item.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    item[key] = min(max(value, lo), hi)
+    return data
+
 
 class VoiceParseBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -480,14 +502,58 @@ def parse_voice(body: VoiceParseBody, request: Request):
 
     if not isinstance(data, dict) or not isinstance(data.get("items"), list):
         return _refusal(502, "parse_failed", "The appliances could not be understood. Please try again.")
-    # Clamp quantities to something sane — a mishearing must never create 900 fans.
-    for item in data["items"]:
-        if isinstance(item, dict):
-            for key, lo, hi in (("quantity", 0, 50), ("watts", 0, 10_000), ("hours_per_day", 0, 24)):
-                value = item.get(key)
-                if isinstance(value, (int, float)) and not isinstance(value, bool):
-                    item[key] = min(max(value, lo), hi)
-    return data
+    return _clamp_appliance_items(data)
+
+
+@router.post("/voice/appliances-photo")
+async def appliances_photo(request: Request, file: UploadFile = File(...)):
+    """A room photo → the same appliance list the voice flow produces — point
+    the camera at a room instead of reciting what's in it. Watts and hours
+    can't come from a picture, so the usual hours/review step still runs."""
+    ip = request.client.host if request.client else "unknown"
+    if (retry := _ratelimit.attempt(ip)) is not None:
+        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+                        headers={"Retry-After": str(int(retry))})
+
+    suffix = Path(file.filename or "").suffix.lower()
+    mime = {".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".png": "image/png", ".webp": "image/webp"}.get(suffix)
+    if mime is None:
+        return _refusal(422, "photo_type", "Send the room photo as a JPG, PNG or WEBP file.")
+    raw = await file.read()
+    if not raw:
+        return _refusal(422, "photo_empty", "The file is empty.")
+    if len(raw) > MAX_PHOTO_BYTES:
+        return _refusal(413, "photo_too_big", "The photo is too large. Try a smaller one.")
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return _refusal(503, "parse_disabled", "Photo scanning is not available right now.")
+
+    data_url = f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+    try:
+        client = OpenAI(api_key=api_key)
+        response = client.responses.create(
+            model=os.getenv("OPENAI_MODEL", "gpt-6-luna").strip() or "gpt-6-luna",
+            input=[{
+                "role": "user",
+                "content": [
+                    {"type": "input_image", "image_url": data_url, "detail": "high"},
+                    {"type": "input_text", "text": APPLIANCE_PHOTO_INSTRUCTIONS},
+                ],
+            }],
+            text={"format": {"type": "json_schema", "name": "appliance_parse",
+                             "strict": True, "schema": APPLIANCE_PARSE_SCHEMA}},
+            max_output_tokens=4_000,
+        )
+        data = json.loads(getattr(response, "output_text", "") or "")
+    except Exception as exc:
+        logger.warning("appliance photo scan failed: %s", type(exc).__name__)
+        return _refusal(502, "parse_failed", "The photo could not be read. Please try again.")
+
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        return _refusal(502, "parse_failed", "The photo could not be read. Please try again.")
+    return _clamp_appliance_items(data)
 
 
 # ---------------------------------------------------------------- voice → speech (TTS)
