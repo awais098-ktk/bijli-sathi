@@ -42,4 +42,7 @@
          granted; a missing MODIFY_AUDIO_SETTINGS silently denies getUserMedia. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Live room scanner uses getUserMedia video; the file-input camera path
+         works without this, the WebView stream does not. -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>

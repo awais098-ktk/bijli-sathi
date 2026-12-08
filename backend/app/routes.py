@@ -446,7 +446,8 @@ APPLIANCE_PHOTO_INSTRUCTIONS = """You see a photo taken inside a Pakistani home.
 
 intent is 'add_appliances' when at least one appliance is visible; 'other' when the photo shows none.
 
-Count ONLY appliances actually visible — never invent ones that might be in other rooms."""
+Count ONLY appliances actually visible — never invent ones that might be in other rooms.
+Do not skip the small things — bulbs, tube lights, chargers and switches are appliances too and are easily overlooked."""
 
 
 def _clamp_appliance_items(data: dict) -> dict:
@@ -506,10 +507,12 @@ def parse_voice(body: VoiceParseBody, request: Request):
 
 
 @router.post("/voice/appliances-photo")
-async def appliances_photo(request: Request, file: UploadFile = File(...)):
+async def appliances_photo(request: Request, file: UploadFile = File(...),
+                           detail: str = Form("high")):
     """A room photo → the same appliance list the voice flow produces — point
     the camera at a room instead of reciting what's in it. Watts and hours
-    can't come from a picture, so the usual hours/review step still runs."""
+    can't come from a picture, so the usual hours/review step still runs.
+    `detail=low` is for live-scan frames — cheaper and faster per frame."""
     ip = request.client.host if request.client else "unknown"
     if (retry := _ratelimit.attempt(ip)) is not None:
         return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
@@ -538,7 +541,8 @@ async def appliances_photo(request: Request, file: UploadFile = File(...)):
             input=[{
                 "role": "user",
                 "content": [
-                    {"type": "input_image", "image_url": data_url, "detail": "high"},
+                    {"type": "input_image", "image_url": data_url,
+                     "detail": "low" if detail == "low" else "high"},
                     {"type": "input_text", "text": APPLIANCE_PHOTO_INSTRUCTIONS},
                 ],
             }],

@@ -52,6 +52,14 @@ const _index: [string, CatalogEntry][] = Object.entries(CATALOG)
   .flatMap(([key, entry]) => [key, ...entry.aliases].map((alias): [string, CatalogEntry] => [_norm(alias), entry]))
   .sort((a, b) => b[0].length - a[0].length) // longest alias first — 'ac 1 5 ton' before 'ac'
 
+/** The catalog's canonical English name for a matched name — 'fan' →
+ *  'ceiling fan'. Null when the name isn't in the catalog. */
+export function canonicalEn(name: string): string | null {
+  const entry = matchCatalog(name)
+  if (!entry) return null
+  return Object.keys(CATALOG).find((k) => CATALOG[k] === entry) ?? null
+}
+
 /** Map a parsed/typed appliance name to a catalog entry; null when unknown. */
 export function matchCatalog(name: string): CatalogEntry | null {
   const n = _norm(name)

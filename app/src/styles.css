@@ -339,3 +339,31 @@ body {
 .guide-steps { margin: 0 0 16px; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; }
 .guide-steps li { font-size: 15px; line-height: 1.7; color: var(--ink); }
 .guide-steps li::marker { color: var(--accent); font-weight: 700; }
+
+/* Live room scanner — full-screen camera with a found-items tray */
+.scanner {
+  position: fixed; inset: 0; z-index: 70; background: #000;
+  display: flex; flex-direction: column;
+}
+.scanner-video { flex: 1; width: 100%; height: 100%; object-fit: cover; }
+.scanner-top {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  padding: 6px 14px; font-size: 14px; font-weight: 600; color: #fff;
+  background: rgba(4, 8, 18, .6); border-radius: 999px;
+}
+.scanner-chips {
+  position: absolute; bottom: 150px; left: 0; right: 0;
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 14px;
+}
+.scan-chip {
+  padding: 6px 12px; font-size: 14px; font-weight: 700;
+  background: rgba(34, 197, 94, .88); color: #04141f; border-radius: 999px;
+}
+.scanner-bar {
+  position: absolute; bottom: 0; left: 0; right: 0; text-align: center;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(4, 8, 18, .78); backdrop-filter: blur(8px);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.scanner-bar .hint { color: #cfe3ff; }
+.scanner-bar .ghost { border-color: rgba(148, 163, 184, .4); color: #cfe3ff; }

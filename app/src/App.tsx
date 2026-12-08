@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { appliancePhoto, askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
-import { matchCatalog } from './catalog'
+import { canonicalEn, matchCatalog } from './catalog'
 import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
@@ -667,7 +667,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
   bills: SavedBill[]; activeBillKey: string | null
   meterName: (ref: string) => string; onPickBill: (key: string) => void
 }) {
-  type AStage = 'list' | 'parsing' | 'review' | 'hours'
+  type AStage = 'list' | 'parsing' | 'review' | 'hours' | 'scan'
   const [astage, setAstage] = useState<AStage>('list')
   const [hearing, setHearing] = useState(false)
   const [err, setErr] = useState('')
@@ -812,6 +812,8 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         <span className="mic-label">{hearing ? S.listening : A.micCta}</span>
         <span className="mic-hint">{A.micHint}</span>
       </button>}
+      {meterRef && <button type="button" className="photo-btn" style={{ display: 'block', margin: '14px auto 0' }}
+        onClick={() => setAstage('scan')}>{A.liveCta}</button>}
       {meterRef && <div className="photo-row">
         <label className="photo-btn">
           {A.photoCta}
@@ -849,6 +851,15 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         </div>)}
       </section>
     </>}
+
+    {astage === 'scan' && <RoomScanner
+      onDone={(its, heard) => {
+        if (!its.length) { setErr(A.liveNone); setAstage('list'); return }
+        setItems(its)
+        setHeard(heard)
+        setAstage('review')
+      }}
+      onCancel={() => setAstage('list')} />}
 
     {astage === 'parsing' && <section className="card center">
       <div className="spinner" aria-hidden="true"/>
@@ -891,6 +902,116 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
       </div>
     </section>}
   </>
+}
+
+// ------------------------------------------------------- live room scanner
+
+/** Pan the camera around a room — each frame is scanned; newly spotted
+ *  appliances are spoken and chip up. Items merge by canonical name (max
+ *  count seen), so a fan that stays in frame isn't counted twice. The next
+ *  frame only goes out when the previous scan returns — the pace adapts to
+ *  the network instead of piling requests up. */
+function RoomScanner({ onDone, onCancel }: {
+  onDone: (items: ParsedAppliance[], heard: string) => void
+  onCancel: () => void
+}) {
+  const MAX_FRAMES = 30
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const alive = useRef(true)
+  const inFlight = useRef(false)
+  const frames = useRef(0)
+  const foundMap = useRef<Map<string, ParsedAppliance>>(new Map())
+  const [foundList, setFoundList] = useState<ParsedAppliance[]>([])
+  const [camErr, setCamErr] = useState('')
+
+  const keyOf = (name: string) => canonicalEn(name) ?? name.trim().toLowerCase()
+  const displayOf = (name: string) => {
+    const cat = matchCatalog(name)
+    return getLang() === 'en' ? (canonicalEn(name) ?? name) : (cat?.ur ?? name)
+  }
+
+  useEffect(() => {
+    alive.current = true
+    void (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' }, audio: false,
+        })
+        streamRef.current = stream
+        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play() }
+      } catch {
+        setCamErr(A.camDenied)
+      }
+    })()
+    return () => {
+      alive.current = false
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    const grab = (): Promise<Blob | null> => new Promise((res) => {
+      const v = videoRef.current
+      if (!v?.videoWidth) { res(null); return }
+      const scale = Math.min(1, 640 / v.videoWidth)
+      const c = document.createElement('canvas')
+      c.width = Math.round(v.videoWidth * scale)
+      c.height = Math.round(v.videoHeight * scale)
+      c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height)
+      c.toBlob((b) => res(b), 'image/jpeg', 0.7)
+    })
+    const tick = async () => {
+      while (alive.current && frames.current < MAX_FRAMES) {
+        if (inFlight.current || !streamRef.current) { await sleep(400); continue }
+        inFlight.current = true
+        frames.current++
+        try {
+          const blob = await grab()
+          if (blob) {
+            const parsed = await appliancePhoto(blob, 'low')
+            let fresh = false
+            for (const item of parsed.items) {
+              const k = keyOf(item.name)
+              if (!k) continue
+              const prev = foundMap.current.get(k)
+              foundMap.current.set(k, { ...item, quantity: Math.max(prev?.quantity ?? 0, item.quantity || 1) })
+              if (!prev) { fresh = true; speak(A.found(displayOf(item.name))) }
+            }
+            if (fresh || parsed.items.length) setFoundList([...foundMap.current.values()])
+          }
+        } catch { /* a missed frame is not fatal — keep scanning */ }
+        inFlight.current = false
+        await sleep(800)
+      }
+    }
+    void tick()
+  }, [])
+
+  const finish = () => {
+    const items = [...foundMap.current.values()]
+    const heard = items.map((i) => `${Math.round(i.quantity || 1)} ${i.name}`).join(', ')
+    onDone(items, heard)
+  }
+
+  return <div className="scanner">
+    <video ref={videoRef} className="scanner-video" playsInline muted />
+    <div className="scanner-top">{A.liveScanning} · {foundList.length}</div>
+    <div className="scanner-chips">
+      {foundList.map((i) => <span key={keyOf(i.name)} className="scan-chip">
+        {Math.round(i.quantity || 1)}× {displayOf(i.name)}
+      </span>)}
+    </div>
+    <div className="scanner-bar">
+      {camErr
+        ? <p className="warn" style={{ margin: 0 }}>{camErr}</p>
+        : <p className="hint" style={{ margin: 0 }}>{A.liveHint}</p>}
+      <button type="button" className="primary" onClick={finish}>{A.liveStop}</button>
+      <button type="button" className="ghost" onClick={onCancel}>{S.back}</button>
+    </div>
+  </div>
 }
 
 // ------------------------------------------------------------- units (M5)

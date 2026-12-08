@@ -142,10 +142,12 @@ export async function parseVoice(transcript: string): Promise<VoiceParse> {
   return body as VoiceParse
 }
 
-/** A room photo → the same appliance list the voice parse returns. */
-export async function appliancePhoto(file: File): Promise<VoiceParse> {
+/** A room photo → the same appliance list the voice parse returns.
+ *  `detail='low'` for live-scan frames — cheaper, faster per call. */
+export async function appliancePhoto(file: File | Blob, detail: 'high' | 'low' = 'high'): Promise<VoiceParse> {
   const fd = new FormData()
-  fd.append('file', file, file.name || 'room.jpg')
+  fd.append('file', file, 'room.jpg')
+  fd.append('detail', detail)
   let res: Response
   try {
     res = await fetch(`${API_BASE}/api/voice/appliances-photo`, {
