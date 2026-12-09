@@ -7,7 +7,7 @@ import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
 import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadLang, loadNicknames, loadTheme, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveLang, saveNickname, saveTheme, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
-import { applianceKwh, tipsFor } from './tips'
+import { applianceKwh, tipsFor, unitRate } from './tips'
 import { localAnswer } from './qa'
 import { A, applyLang, C, DISCOS, discoName, EX, getLang, S, TABS, TP, U, type Lang } from './strings'
 
@@ -1116,14 +1116,29 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   const tips = tipsFor(mine)
   const top = mine.filter((a) => a.watts != null).sort((x, y) => applianceKwh(y) - applianceKwh(x))[0]
 
+  // The "faida" — savings priced in rupees at this bill's average rate, so
+  // the customer hears "agla bill itna kam", not just units.
+  const rate = unitRate(active.bill.amount_due_pkr, active.bill.units_kwh)
+  const totalUnits = tips.reduce((s, { tip }) => s + (tip.savingUnits ?? 0), 0)
+  const totalRs = rate != null && totalUnits > 0 ? Math.round(totalUnits * rate) : null
+  const nextAmount = totalRs != null && active.bill.amount_due_pkr != null
+    ? Math.max(0, Math.round(active.bill.amount_due_pkr - totalRs)) : null
+
   return <section className="card">
     <h2>{TP.title}</h2>
     <p className="hint">{TP.forMeter(meterName(active.refNumber))}</p>
+    {totalRs != null && <div className="faida-card">
+      <strong>{TP.faida(totalRs)}</strong>
+      {nextAmount != null && <span>{TP.nextBill(active.bill.amount_due_pkr!, nextAmount)}</span>}
+      <small>{TP.rateNote}</small>
+    </div>}
     {top && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
     <div className="tip-list">
       {tips.map(({ tip, from }) => <div key={tip.id} className="tip-row">
         <p className="tip-text">{tip.text}</p>
-        <p className="hint">{tip.savingUnits != null ? TP.saving(tip.savingUnits) : TP.noSavingEstimate}
+        <p className="hint">{tip.savingUnits != null
+          ? (rate != null ? TP.savingRs(tip.savingUnits, Math.round(tip.savingUnits * rate)) : TP.saving(tip.savingUnits))
+          : TP.noSavingEstimate}
           {from?.name ? ` · ${from.name}` : ''}</p>
       </div>)}
     </div>

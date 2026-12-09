@@ -368,6 +368,17 @@ body {
 .scanner-bar .hint { color: #cfe3ff; }
 .scanner-bar .ghost { border-color: rgba(148, 163, 184, .4); color: #cfe3ff; }
 
+/* The "faida" — savings priced in rupees, the headline of the tips tab */
+.faida-card {
+  display: flex; flex-direction: column; gap: 4px;
+  margin: 10px 0 14px; padding: 16px 18px; border-radius: 16px;
+  background: var(--grad); color: #fff;
+  box-shadow: 0 8px 24px rgba(34, 197, 94, .28);
+}
+.faida-card strong { font-size: 18px; }
+.faida-card span { font-size: 15px; opacity: .95; }
+.faida-card small { font-size: 12px; opacity: .8; }
+
 /* Usage entry — minutes/hours × per-day/per-week (iron weekly, rod 20 min) */
 .usage-pick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
 

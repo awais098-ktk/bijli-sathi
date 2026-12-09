@@ -98,6 +98,15 @@ export function applianceKwh(a: Pick<Appliance, 'watts' | 'qty' | 'hoursPerDay'>
   return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 / 1000)
 }
 
+/** Effective Rs per unit — what this bill actually charged per kWh, taxes
+ *  included. It's an average, not the marginal slab rate, so savings priced
+ *  off it stay honest ("at your bill's average price"). Null when the bill
+ *  has no usable units figure. */
+export function unitRate(amountDue: number | null, units: number | null): number | null {
+  if (amountDue != null && units != null && units > 0) return amountDue / units
+  return null
+}
+
 /** Build the tips list for this meter's appliances — biggest eater first.
  *  Returns the appliance key each tip came from, so the UI can name it. */
 export function tipsFor(appliances: Appliance[]): { tip: Tip; from: Appliance }[] {
