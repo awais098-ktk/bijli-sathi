@@ -367,3 +367,6 @@ body {
 }
 .scanner-bar .hint { color: #cfe3ff; }
 .scanner-bar .ghost { border-color: rgba(148, 163, 184, .4); color: #cfe3ff; }
+
+/* The wattage source is a live link — "online — haier.com" opens the search. */
+.watt-src { color: var(--accent2); text-decoration: underline; text-underline-offset: 2px; }

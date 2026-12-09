@@ -644,6 +644,15 @@ function BillView({ saved, bills, appliances, onBack }: {
 
 // ------------------------------------------------------------- appliances (M4)
 
+/** Where a web-sourced wattage leads — a real URL when the lookup gave one,
+ *  else a Google search for that appliance's rated power. */
+function wattLink(a: { wattRef?: string | null; brand?: string | null; model?: string | null; en?: string; name?: string }): string {
+  const ref = a.wattRef ?? ''
+  if (/^https?:\/\//i.test(ref)) return ref
+  const q = [a.brand, a.model ?? a.en ?? a.name, 'watts specification'].filter(Boolean).join(' ')
+  return `https://www.google.com/search?q=${encodeURIComponent(q)}`
+}
+
 /** Parsed LLM item → stored appliance. Catalog fills typical watts and a
  *  sensible default for hours; the user's own numbers always win. */
 function toAppliance(item: ParsedAppliance, refNumber: string): Appliance {
@@ -660,6 +669,8 @@ function toAppliance(item: ParsedAppliance, refNumber: string): Appliance {
         ? item.watt_source : 'user')
       : cat ? 'typical' : 'unknown',
     wattRef: item.watt_ref ?? undefined,
+    brand: item.brand ?? undefined,
+    model: item.model ?? undefined,
     hoursPerDay: item.hours_per_day ?? cat?.defaultHours ?? 6,
     cycling: cat?.cycling ?? false,
     addedAt: new Date().toISOString(),
@@ -843,7 +854,9 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
               ? (a.wattSource === 'user' ? A.userW(a.watts)
                 : a.wattSource === 'label' ? A.srcSticker(a.watts)
                 : a.wattSource === 'calc' ? A.srcCalc(a.watts)
-                : a.wattSource === 'web' ? A.srcWeb(a.watts, a.wattRef ?? '')
+                : a.wattSource === 'web'
+                  ? <a className="watt-src" target="_blank" rel="noreferrer"
+                      href={wattLink(a)}>{A.srcWeb(a.watts, a.wattRef ?? '')}</a>
                 : A.typicalW(a.watts))
               : A.unknownW} · {A.hours(a.hoursPerDay)}</small>
           </div>
@@ -882,7 +895,9 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         const wattLine = i.watts != null
           ? (i.watt_source === 'label' ? A.srcSticker(i.watts)
             : i.watt_source === 'calc' ? A.srcCalc(i.watts)
-            : i.watt_source === 'web' ? A.srcWeb(i.watts, i.watt_ref ?? '')
+            : i.watt_source === 'web'
+              ? <a className="watt-src" target="_blank" rel="noreferrer"
+                  href={wattLink({ wattRef: i.watt_ref, brand: i.brand, model: i.model, name: i.name })}>{A.srcWeb(i.watts, i.watt_ref ?? '')}</a>
             : A.userW(i.watts))
           : cat ? A.typicalW(cat.watts) : A.unknownW
         return <div key={idx} className="appliance-row">

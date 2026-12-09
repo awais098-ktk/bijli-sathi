@@ -55,6 +55,9 @@ export interface Appliance {
   /** 'label'/'calc'/'web' come from the sticker scan — wattRef keeps the source. */
   wattSource: 'user' | 'typical' | 'unknown' | 'label' | 'calc' | 'web'
   wattRef?: string
+  /** Sticker scan extras — make the web source a meaningful search link. */
+  brand?: string
+  model?: string
   hoursPerDay: number
   /** Compressor/thermostat appliance — estimate is approximate by nature. */
   cycling: boolean
