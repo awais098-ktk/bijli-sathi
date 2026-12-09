@@ -691,6 +691,9 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
   const [pending, setPending] = useState<Appliance[]>([])
   const [hidx, setHidx] = useState(0)
   const [hval, setHval] = useState('')
+  // "20 mins / per week" — usage isn't always daily hours (iron, geyser rod).
+  const [hUnit, setHunit] = useState<'h' | 'min'>('h')
+  const [hFreq, setHfreq] = useState<'day' | 'week'>('day')
   const [note, setNote] = useState('')
   const session = useRef<SpeechSession | null>(null)
 
@@ -774,8 +777,12 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     setAstage('hours')
   }, [items, meterRef])
 
-  const advanceHours = useCallback((hours: number) => {
-    const next = pending.map((p, i) => i === hidx ? { ...p, hoursPerDay: Math.min(24, Math.max(0, hours)) } : p)
+  const advanceHours = useCallback((hours: number, usage?: string) => {
+    const next = pending.map((p, i) => i === hidx
+      ? { ...p, hoursPerDay: Math.min(24, Math.max(0, hours)), usage }
+      : p)
+    setHunit('h')
+    setHfreq('day')
     if (hidx + 1 >= next.length) {
       // Replace same-named entries on THIS meter only — other meters keep theirs.
       const fresh = appliances.filter((a) => !(a.refNumber === meterRef && next.some((p) => p.en === a.en)))
@@ -795,19 +802,31 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) return
     const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
-      'The speaker says how many hours a day an appliance runs — a number in Urdu, roman Urdu or English, e.g. "das ghante", "aath", "8 hours".',
-      5_000)
+      'The speaker says how long an appliance runs — in hours, minutes or times per week, e.g. "das ghante", "bees minute", "hafte mein do baar".',
+      6_000)
     session.current = s
     setHearing(true)
     void s.done.then((out) => {
       setHearing(false)
       const n = smallNumberOf(out.text)
-      if (n != null) advanceHours(n)
-      else if (out.error) setErr(S.micErrors[out.error])
+      if (n != null) {
+        const t = out.text.toLowerCase()
+        const mins = /min|منٹ/.test(t)
+        const weekly = /haft|ہفت|week|بار/.test(t)
+        const hours = n * (mins ? 1 / 60 : 1) * (weekly ? 1 / 7 : 1)
+        advanceHours(hours, A.usageOf(n, mins ? 'min' : 'h', weekly))
+      } else if (out.error) setErr(S.micErrors[out.error])
     })
   }, [hearing, advanceHours])
 
   const cur = pending[hidx]
+
+  const submitHours = useCallback(() => {
+    const v = parseFloat(hval)
+    if (!isFinite(v) || v <= 0) { advanceHours(cur?.hoursPerDay ?? 6); return }
+    const hours = v * (hUnit === 'min' ? 1 / 60 : 1) * (hFreq === 'week' ? 1 / 7 : 1)
+    advanceHours(hours, A.usageOf(v, hUnit, hFreq === 'week'))
+  }, [hval, hUnit, hFreq, cur, advanceHours])
 
   return <>
     {astage === 'list' && <>
@@ -858,14 +877,14 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
                   ? <a className="watt-src" target="_blank" rel="noreferrer"
                       href={wattLink(a)}>{A.srcWeb(a.watts, a.wattRef ?? '')}</a>
                 : A.typicalW(a.watts))
-              : A.unknownW} · {A.hours(a.hoursPerDay)}</small>
+              : A.unknownW} · {a.usage ?? A.hours(a.hoursPerDay)}</small>
           </div>
           <div className="appliance-est">{a.watts != null ? A.estUnits(estUnits(a)) : '—'}</div>
           <div className="appliance-ctl">
             <button type="button" onClick={() => update(appliances.map((x) => x.id === a.id
-              ? { ...x, hoursPerDay: Math.min(24, +(x.hoursPerDay + 1).toFixed(1)) } : x))}>+h</button>
+              ? { ...x, hoursPerDay: Math.min(24, +(x.hoursPerDay + (x.hoursPerDay < 1 ? 0.25 : 1)).toFixed(2)), usage: undefined } : x))}>+h</button>
             <button type="button" onClick={() => update(appliances.map((x) => x.id === a.id
-              ? { ...x, hoursPerDay: Math.max(0, +(x.hoursPerDay - 1).toFixed(1)) } : x))}>−h</button>
+              ? { ...x, hoursPerDay: Math.max(0, +(x.hoursPerDay - (x.hoursPerDay < 1 ? 0.25 : 1)).toFixed(2)), usage: undefined } : x))}>−h</button>
             <button type="button" className="danger" onClick={() =>
               update(appliances.filter((x) => x.id !== a.id))}>{A.remove}</button>
           </div>
@@ -917,11 +936,21 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     {astage === 'hours' && cur && <section className="card center">
       <h2>{A.hoursQ(cur.name)}</h2>
       <p className="hint">{A.hoursHint} · {hidx + 1}/{pending.length}</p>
+      <div className="usage-pick">
+        <div className="seg">
+          <button type="button" className={hUnit === 'h' ? 'is-on' : ''} onClick={() => setHunit('h')}>{A.unitH}</button>
+          <button type="button" className={hUnit === 'min' ? 'is-on' : ''} onClick={() => setHunit('min')}>{A.unitMin}</button>
+        </div>
+        <div className="seg">
+          <button type="button" className={hFreq === 'day' ? 'is-on' : ''} onClick={() => setHfreq('day')}>{A.perDay}</button>
+          <button type="button" className={hFreq === 'week' ? 'is-on' : ''} onClick={() => setHfreq('week')}>{A.perWeek}</button>
+        </div>
+      </div>
       <div className="typed-row">
         <input dir="ltr" inputMode="decimal" placeholder={A.hoursPlaceholder}
           value={hval} onChange={(e) => setHval(e.currentTarget.value)}
-          onKeyDown={(e) => e.key === 'Enter' && advanceHours(parseFloat(hval) || cur.hoursPerDay)}/>
-        <button type="button" onClick={() => advanceHours(parseFloat(hval) || cur.hoursPerDay)}>✓</button>
+          onKeyDown={(e) => e.key === 'Enter' && submitHours()}/>
+        <button type="button" onClick={submitHours}>✓</button>
       </div>
       <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={hoursMic}>
         {hearing ? '◼' : '🎙'} {hearing ? S.listening : 'بولیے'}

@@ -59,6 +59,9 @@ export interface Appliance {
   brand?: string
   model?: string
   hoursPerDay: number
+  /** What the user actually said — "20 منٹ/ہفتہ". Displayed as-is; the math
+   *  still runs on hoursPerDay (the daily equivalent). */
+  usage?: string
   /** Compressor/thermostat appliance — estimate is approximate by nature. */
   cycling: boolean
   addedAt: string

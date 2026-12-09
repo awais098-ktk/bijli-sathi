@@ -368,5 +368,8 @@ body {
 .scanner-bar .hint { color: #cfe3ff; }
 .scanner-bar .ghost { border-color: rgba(148, 163, 184, .4); color: #cfe3ff; }
 
+/* Usage entry — minutes/hours × per-day/per-week (iron weekly, rod 20 min) */
+.usage-pick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+
 /* The wattage source is a live link — "online — haier.com" opens the search. */
 .watt-src { color: var(--accent2); text-decoration: underline; text-underline-offset: 2px; }
