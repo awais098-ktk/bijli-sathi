@@ -52,7 +52,9 @@ export interface Appliance {
   en: string
   qty: number
   watts: number | null
-  wattSource: 'user' | 'typical' | 'unknown'
+  /** 'label'/'calc'/'web' come from the sticker scan — wattRef keeps the source. */
+  wattSource: 'user' | 'typical' | 'unknown' | 'label' | 'calc' | 'web'
+  wattRef?: string
   hoursPerDay: number
   /** Compressor/thermostat appliance — estimate is approximate by nature. */
   cycling: boolean

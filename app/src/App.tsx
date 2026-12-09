@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { appliancePhoto, askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
+import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { canonicalEn, matchCatalog } from './catalog'
 import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
@@ -655,7 +655,11 @@ function toAppliance(item: ParsedAppliance, refNumber: string): Appliance {
     name: cat?.ur ?? item.name,
     qty: Math.max(1, Math.min(50, Math.round(item.quantity || 1))),
     watts: item.watts ?? cat?.watts ?? null,
-    wattSource: item.watts != null ? 'user' : cat ? 'typical' : 'unknown',
+    wattSource: item.watts != null
+      ? (item.watt_source === 'label' || item.watt_source === 'calc' || item.watt_source === 'web'
+        ? item.watt_source : 'user')
+      : cat ? 'typical' : 'unknown',
+    wattRef: item.watt_ref ?? undefined,
     hoursPerDay: item.hours_per_day ?? cat?.defaultHours ?? 6,
     cycling: cat?.cycling ?? false,
     addedAt: new Date().toISOString(),
@@ -718,12 +722,12 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     })
   }, [hearing])
 
-  // A room photo goes through the same review → hours flow as a spoken list.
-  const scanPhoto = useCallback(async (f: File) => {
+  // One appliance/sticker close-up → brand, model, watts (label, V×A, web).
+  const specPhoto = useCallback(async (f: File) => {
     setErr('')
     setAstage('parsing')
     try {
-      const parsed = await appliancePhoto(f)
+      const parsed = await applianceSpec(f)
       const real = parsed.items.filter((i) => i.name.trim())
       if (!real.length) {
         setErr(A.noItems)
@@ -816,15 +820,15 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         onClick={() => setAstage('scan')}>{A.liveCta}</button>}
       {meterRef && <div className="photo-row">
         <label className="photo-btn">
-          {A.photoCta}
+          {A.specCta}
           <input type="file" accept="image/*" capture="environment" hidden
             onChange={(e) => {
               const f = e.currentTarget.files?.[0]
               e.currentTarget.value = ''
-              if (f) void scanPhoto(f)
+              if (f) void specPhoto(f)
             }}/>
         </label>
-        <p className="hint">{A.photoHint}</p>
+        <p className="hint">{A.specHint}</p>
       </div>}
       {err && <p className="warn">{err}</p>}
       {note && <p className="hint">{note}</p>}
@@ -836,7 +840,11 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
           <div className="appliance-main">
             <strong>{a.qty} × {a.name}</strong>
             <small>{a.watts != null
-              ? (a.wattSource === 'user' ? A.userW(a.watts) : A.typicalW(a.watts))
+              ? (a.wattSource === 'user' ? A.userW(a.watts)
+                : a.wattSource === 'label' ? A.srcSticker(a.watts)
+                : a.wattSource === 'calc' ? A.srcCalc(a.watts)
+                : a.wattSource === 'web' ? A.srcWeb(a.watts, a.wattRef ?? '')
+                : A.typicalW(a.watts))
               : A.unknownW} · {A.hours(a.hoursPerDay)}</small>
           </div>
           <div className="appliance-est">{a.watts != null ? A.estUnits(estUnits(a)) : '—'}</div>
@@ -871,11 +879,17 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
       {heard && <p className="hint" dir="ltr">“{heard}”</p>}
       {items.map((i, idx) => {
         const cat = matchCatalog(i.name)
+        const wattLine = i.watts != null
+          ? (i.watt_source === 'label' ? A.srcSticker(i.watts)
+            : i.watt_source === 'calc' ? A.srcCalc(i.watts)
+            : i.watt_source === 'web' ? A.srcWeb(i.watts, i.watt_ref ?? '')
+            : A.userW(i.watts))
+          : cat ? A.typicalW(cat.watts) : A.unknownW
         return <div key={idx} className="appliance-row">
           <div className="appliance-main">
             <strong>{Math.round(i.quantity || 1)} × {cat?.ur ?? i.name}</strong>
-            <small>{i.watts != null ? A.userW(i.watts)
-              : cat ? A.typicalW(cat.watts) : A.unknownW}</small>
+            <small>{wattLine}{(i.brand || i.model)
+              ? ` · ${[i.brand, i.model].filter(Boolean).join(' ')}` : ''}</small>
           </div>
         </div>
       })}

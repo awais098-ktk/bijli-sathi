@@ -461,6 +461,152 @@ def _clamp_appliance_items(data: dict) -> dict:
     return data
 
 
+# -------------------------------------------- one appliance, close-up → specs
+#
+# A photo of a single appliance or its rating sticker → name/brand/model and
+# the printed input watts. When the sticker shows only volts and amps the
+# backend derives W = V × A. When nothing electrical is readable but a model
+# code is, a web lookup tries the maker's spec page — with the source kept,
+# because a guessed wattage must say where it came from.
+
+APPLIANCE_SPEC_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "name": {"type": "string"},
+        "brand": {"type": ["string", "null"]},
+        "model": {"type": ["string", "null"]},
+        "watts": {"type": ["integer", "null"]},
+        "voltage_v": {"type": ["number", "null"]},
+        "current_a": {"type": ["number", "null"]},
+        "heard": {"type": "string"},
+    },
+    "required": ["name", "brand", "model", "watts", "voltage_v", "current_a", "heard"],
+}
+
+APPLIANCE_SPEC_INSTRUCTIONS = """You see a close-up photo of ONE electric appliance or its rating sticker/nameplate in a Pakistani home.
+
+- name: short canonical English name — 'ceiling fan', 'pedestal fan', 'fridge', 'freezer', 'AC 1.5 ton' (tonnage only if printed), 'TV', 'washing machine', 'water motor', 'iron', 'microwave', 'oven', 'LED bulb', 'tube light', 'phone charger', 'laptop', 'water dispenser', 'air cooler', 'heater', 'UPS/inverter'.
+- brand and model: exactly as printed, character for character. null when not readable.
+- watts: the rated INPUT power in watts ONLY when printed on the label ('75W', '1.2kW' → 1200). Never guess it from size, capacity (BTU/tons are NOT input power), or memory. null when not printed.
+- voltage_v and current_a: the printed electrical values, or null.
+- heard: a short English restatement, e.g. '1 ceiling fan — Pak Fan, 75W'."""
+
+SPEC_LOOKUP_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "watts": {"type": ["integer", "null"]},
+        "source": {"type": ["string", "null"],
+                   "description": "Domain of the spec page used, e.g. 'haier.com'."},
+    },
+    "required": ["watts", "source"],
+}
+
+_SPEC_LOOKUP_PROMPT = """Find the rated INPUT power in watts of this appliance: {desc}.
+Use the manufacturer's or a reputable spec page. Cooling capacity (BTU, tons) is NOT input power — do not report it.
+Reply JSON: {{"watts": <integer>, "source": "<domain used>"}} — or {{"watts": null, "source": null}} when no reliable figure is found."""
+
+
+@router.post("/voice/appliance-spec")
+async def appliance_spec(request: Request, file: UploadFile = File(...)):
+    """Close-up of one appliance/sticker → name + brand + model + watts, with
+    where the watts came from ('label', V×A 'calc', 'web', or nothing)."""
+    ip = request.client.host if request.client else "unknown"
+    if (retry := _ratelimit.attempt(ip)) is not None:
+        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+                        headers={"Retry-After": str(int(retry))})
+
+    suffix = Path(file.filename or "").suffix.lower()
+    mime = {".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".png": "image/png", ".webp": "image/webp"}.get(suffix)
+    if mime is None:
+        return _refusal(422, "photo_type", "Send the photo as a JPG, PNG or WEBP file.")
+    raw = await file.read()
+    if not raw:
+        return _refusal(422, "photo_empty", "The file is empty.")
+    if len(raw) > MAX_PHOTO_BYTES:
+        return _refusal(413, "photo_too_big", "The photo is too large. Try a smaller one.")
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return _refusal(503, "parse_disabled", "Photo scanning is not available right now.")
+
+    data_url = f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+    model_name = os.getenv("OPENAI_MODEL", "gpt-6-luna").strip() or "gpt-6-luna"
+    client = OpenAI(api_key=api_key)
+    try:
+        response = client.responses.create(
+            model=model_name,
+            input=[{
+                "role": "user",
+                "content": [
+                    {"type": "input_image", "image_url": data_url, "detail": "high"},
+                    {"type": "input_text", "text": APPLIANCE_SPEC_INSTRUCTIONS},
+                ],
+            }],
+            text={"format": {"type": "json_schema", "name": "appliance_spec",
+                             "strict": True, "schema": APPLIANCE_SPEC_SCHEMA}},
+            max_output_tokens=3_000,
+        )
+        data = json.loads(getattr(response, "output_text", "") or "")
+    except Exception as exc:
+        logger.warning("appliance spec scan failed: %s", type(exc).__name__)
+        return _refusal(502, "parse_failed", "The photo could not be read. Please try again.")
+
+    if not isinstance(data, dict) or not isinstance(data.get("name"), str):
+        return _refusal(502, "parse_failed", "The photo could not be read. Please try again.")
+
+    watts = data.get("watts") if isinstance(data.get("watts"), (int, float)) else None
+    watt_source = "label" if watts is not None else "none"
+    watt_ref = None
+
+    # Label printed volts and amps but not watts → W = V × A.
+    volts = data.get("voltage_v") if isinstance(data.get("voltage_v"), (int, float)) else None
+    amps = data.get("current_a") if isinstance(data.get("current_a"), (int, float)) else None
+    if watts is None and volts and amps:
+        watts = int(round(volts * amps))
+        watt_source = "calc"
+        watt_ref = f"{volts:g}V × {amps:g}A"
+
+    # Sticker unreadable but a model code was → look the spec up online,
+    # keeping the source domain so the number shows its provenance.
+    desc = " ".join(p for p in (data.get("brand"), data.get("model"), data.get("name")) if p)
+    if watts is None and desc.strip():
+        try:
+            lookup = client.responses.create(
+                model=model_name,
+                input=[{
+                    "role": "user",
+                    "content": [{"type": "input_text", "text": _SPEC_LOOKUP_PROMPT.format(desc=desc)}],
+                }],
+                tools=[{"type": "web_search_preview"}],
+                text={"format": {"type": "json_schema", "name": "spec_lookup",
+                                 "strict": True, "schema": SPEC_LOOKUP_SCHEMA}},
+                max_output_tokens=3_000,
+            )
+            got = json.loads(getattr(lookup, "output_text", "") or "")
+            if isinstance(got.get("watts"), (int, float)) and got["watts"]:
+                watts = int(got["watts"])
+                watt_source = "web"
+                watt_ref = got.get("source")
+        except Exception:
+            logger.warning("appliance spec web lookup failed", exc_info=True)
+
+    if isinstance(watts, (int, float)):
+        watts = min(max(int(watts), 0), 10_000)
+    return {
+        "heard": data.get("heard") or f"1 {data['name']}",
+        "intent": "add_appliances",
+        "items": [{
+            "name": data["name"], "quantity": 1,
+            "watts": watts, "hours_per_day": None,
+            "watt_source": watt_source, "watt_ref": watt_ref,
+            "brand": data.get("brand"), "model": data.get("model"),
+        }],
+    }
+
+
 class VoiceParseBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

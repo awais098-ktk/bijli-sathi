@@ -117,6 +117,11 @@ export interface ParsedAppliance {
   quantity: number
   watts: number | null
   hours_per_day: number | null
+  /** Sticker-scan extras — where the watts came from and the source used. */
+  watt_source?: 'label' | 'calc' | 'web' | 'none'
+  watt_ref?: string | null
+  brand?: string | null
+  model?: string | null
 }
 
 export interface VoiceParse {
@@ -151,6 +156,24 @@ export async function appliancePhoto(file: File | Blob, detail: 'high' | 'low' =
   let res: Response
   try {
     res = await fetch(`${API_BASE}/api/voice/appliances-photo`, {
+      method: 'POST', body: fd, signal: AbortSignal.timeout(90_000),
+    })
+  } catch {
+    throw { code: 'offline', detail: '' } as ApiError
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw { code: body.code ?? 'generic', detail: body.detail ?? '' } as ApiError
+  return body as VoiceParse
+}
+
+/** One appliance/sticker close-up → name, brand, model and its watts with
+ *  where they came from (printed label, V×A, or a web lookup's source). */
+export async function applianceSpec(file: File | Blob): Promise<VoiceParse> {
+  const fd = new FormData()
+  fd.append('file', file, 'appliance.jpg')
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api/voice/appliance-spec`, {
       method: 'POST', body: fd, signal: AbortSignal.timeout(90_000),
     })
   } catch {
