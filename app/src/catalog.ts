@@ -43,6 +43,11 @@ export const CATALOG: Record<string, CatalogEntry> = {
   'electric oven':    { ur: 'الیکٹرک اوون',      watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['oven', 'baking oven'] },
   'sewing machine':   { ur: 'سلائی مشین',        watts: 100,  cycling: false, defaultHours: 1,  aliases: ['silai machine'] },
   'wifi router':      { ur: 'وائی فائی روٹر',    watts: 10,   cycling: false, defaultHours: 24, aliases: ['router', 'internet router', 'wifi'] },
+  // Chargers: the sticker's watts are the MAXIMUM output, not the draw — and
+  // "plugged in all day" is not "charging all day". cycling marks the rough
+  // estimate; the default is real charging time, not plugged-in time.
+  'phone charger':    { ur: 'موبائل چارجر',      watts: 20,   cycling: true,  defaultHours: 3,  aliases: ['charger', 'mobile charger', 'fast charger', 'charging brick', 'adapter', 'vivo charger'] },
+  'laptop charger':   { ur: 'لیپ ٹاپ چارجر',     watts: 65,   cycling: true,  defaultHours: 4,  aliases: ['laptop adapter', 'laptop charging'] },
 }
 
 const _norm = (s: string) =>
