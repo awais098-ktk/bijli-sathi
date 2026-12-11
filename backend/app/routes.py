@@ -46,6 +46,8 @@ INVALID_REFERENCE_MESSAGE = "Enter the 14-digit reference number printed on your
 LOOKUP_LIMIT = 30            # attempts per client IP per window
 LOOKUP_WINDOW_S = 24 * 3600  # one day
 FETCH_LIMIT = 15             # successful fetches per IP per window — extraction costs money
+SCAN_LIMIT = 120             # live-scan frames + room photos per IP per window
+SCAN_WINDOW_S = 3600         # one hour — a scan burns ~30 frames per room
 SESSION_TTL_S = 300
 SESSION_MAX = 200
 CAPTCHA_ANSWER = re.compile(r"^[A-Za-z0-9]{4,8}$")
@@ -58,13 +60,15 @@ class _RateLimit:
         self._lock = threading.Lock()
         self._attempts: dict[str, list[float]] = {}
         self._fetches: dict[str, list[float]] = {}
+        self._scans: dict[str, list[float]] = {}
 
-    def _hit(self, table: dict[str, list[float]], key: str, limit: int) -> float | None:
+    def _hit(self, table: dict[str, list[float]], key: str, limit: int,
+             window: float = LOOKUP_WINDOW_S) -> float | None:
         now = time.monotonic()
         with self._lock:
-            hits = [t for t in table.get(key, []) if now - t < LOOKUP_WINDOW_S]
+            hits = [t for t in table.get(key, []) if now - t < window]
             if len(hits) >= limit:
-                return LOOKUP_WINDOW_S - (now - hits[0])
+                return window - (now - hits[0])
             hits.append(now)
             table[key] = hits
             return None
@@ -74,6 +78,9 @@ class _RateLimit:
 
     def fetch(self, ip: str) -> float | None:
         return self._hit(self._fetches, ip, FETCH_LIMIT)
+
+    def scan(self, ip: str) -> float | None:
+        return self._hit(self._scans, ip, SCAN_LIMIT, SCAN_WINDOW_S)
 
 
 class _Sessions:
@@ -660,8 +667,8 @@ async def appliances_photo(request: Request, file: UploadFile = File(...),
     can't come from a picture, so the usual hours/review step still runs.
     `detail=low` is for live-scan frames — cheaper and faster per frame."""
     ip = request.client.host if request.client else "unknown"
-    if (retry := _ratelimit.attempt(ip)) is not None:
-        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+    if (retry := _ratelimit.scan(ip)) is not None:
+        return _refusal(429, "scan_limit", "Too many scans. Please try again later.",
                         headers={"Retry-After": str(int(retry))})
 
     suffix = Path(file.filename or "").suffix.lower()
