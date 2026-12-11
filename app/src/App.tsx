@@ -965,9 +965,12 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
 // ------------------------------------------------------- live room scanner
 
 /** Pan the camera around a room — each frame is scanned; newly spotted
- *  appliances are spoken and chip up. Items merge by canonical name (max
- *  count seen), so a fan that stays in frame isn't counted twice. The next
- *  frame only goes out when the previous scan returns — the pace adapts to
+ *  appliances are spoken and chip up. Within a room, items merge by
+ *  canonical name (max count seen) so a fan that stays in frame isn't
+ *  counted twice. "Next room" seals that room's counts into the running
+ *  total and starts a fresh count — identical appliances in a second
+ *  room then add instead of being swallowed by the max. The next frame
+ *  only goes out when the previous scan returns — the pace adapts to
  *  the network instead of piling requests up. */
 function RoomScanner({ onDone, onCancel }: {
   onDone: (items: ParsedAppliance[], heard: string) => void
@@ -980,6 +983,8 @@ function RoomScanner({ onDone, onCancel }: {
   const inFlight = useRef(false)
   const frames = useRef(0)
   const foundMap = useRef<Map<string, ParsedAppliance>>(new Map())
+  const sealed = useRef<Map<string, ParsedAppliance>>(new Map())
+  const roomNo = useRef(1)
   const [foundList, setFoundList] = useState<ParsedAppliance[]>([])
   const [camErr, setCamErr] = useState('')
 
@@ -987,6 +992,15 @@ function RoomScanner({ onDone, onCancel }: {
   const displayOf = (name: string) => {
     const cat = matchCatalog(name)
     return getLang() === 'en' ? (canonicalEn(name) ?? name) : (cat?.ur ?? name)
+  }
+  const combined = (): ParsedAppliance[] => {
+    const m = new Map<string, ParsedAppliance>()
+    for (const [k, v] of sealed.current) m.set(k, { ...v })
+    for (const [k, v] of foundMap.current) {
+      const s = m.get(k)
+      m.set(k, { ...v, quantity: (s?.quantity ?? 0) + Math.round(v.quantity || 1) })
+    }
+    return [...m.values()]
   }
 
   useEffect(() => {
@@ -1035,10 +1049,12 @@ function RoomScanner({ onDone, onCancel }: {
               const k = keyOf(item.name)
               if (!k) continue
               const prev = foundMap.current.get(k)
-              foundMap.current.set(k, { ...item, quantity: Math.max(prev?.quantity ?? 0, item.quantity || 1) })
+              const qty = Math.max(prev?.quantity ?? 0, item.quantity || 1)
+              foundMap.current.set(k, { ...item, quantity: qty })
               if (!prev) { fresh = true; speak(A.found(displayOf(item.name))) }
+              else if (qty > (prev.quantity ?? 0)) { fresh = true; speak(A.foundMore(displayOf(item.name), qty)) }
             }
-            if (fresh || parsed.items.length) setFoundList([...foundMap.current.values()])
+            if (fresh || parsed.items.length) setFoundList(combined())
           }
         } catch { /* a missed frame is not fatal — keep scanning */ }
         inFlight.current = false
@@ -1048,8 +1064,19 @@ function RoomScanner({ onDone, onCancel }: {
     void tick()
   }, [])
 
+  const nextRoom = () => {
+    for (const [k, v] of foundMap.current) {
+      const s = sealed.current.get(k)
+      sealed.current.set(k, { ...v, quantity: (s?.quantity ?? 0) + Math.round(v.quantity || 1) })
+    }
+    foundMap.current.clear()
+    frames.current = 0
+    speak(A.roomDone(roomNo.current++))
+    setFoundList(combined())
+  }
+
   const finish = () => {
-    const items = [...foundMap.current.values()]
+    const items = combined()
     const heard = items.map((i) => `${Math.round(i.quantity || 1)} ${i.name}`).join(', ')
     onDone(items, heard)
   }
@@ -1066,6 +1093,7 @@ function RoomScanner({ onDone, onCancel }: {
       {camErr
         ? <p className="warn" style={{ margin: 0 }}>{camErr}</p>
         : <p className="hint" style={{ margin: 0 }}>{A.liveHint}</p>}
+      <button type="button" className="ghost" onClick={nextRoom}>{A.nextRoom}</button>
       <button type="button" className="primary" onClick={finish}>{A.liveStop}</button>
       <button type="button" className="ghost" onClick={onCancel}>{S.back}</button>
     </div>
