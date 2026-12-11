@@ -48,6 +48,7 @@ LOOKUP_WINDOW_S = 24 * 3600  # one day
 FETCH_LIMIT = 15             # successful fetches per IP per window — extraction costs money
 SCAN_LIMIT = 120             # live-scan frames + room photos per IP per window
 SCAN_WINDOW_S = 3600         # one hour — a scan burns ~30 frames per room
+VOICE_LIMIT = 200            # transcribe/parse/tts/ask calls per IP per day
 SESSION_TTL_S = 300
 SESSION_MAX = 200
 CAPTCHA_ANSWER = re.compile(r"^[A-Za-z0-9]{4,8}$")
@@ -61,6 +62,7 @@ class _RateLimit:
         self._attempts: dict[str, list[float]] = {}
         self._fetches: dict[str, list[float]] = {}
         self._scans: dict[str, list[float]] = {}
+        self._voices: dict[str, list[float]] = {}
 
     def _hit(self, table: dict[str, list[float]], key: str, limit: int,
              window: float = LOOKUP_WINDOW_S) -> float | None:
@@ -81,6 +83,9 @@ class _RateLimit:
 
     def scan(self, ip: str) -> float | None:
         return self._hit(self._scans, ip, SCAN_LIMIT, SCAN_WINDOW_S)
+
+    def voice(self, ip: str) -> float | None:
+        return self._hit(self._voices, ip, VOICE_LIMIT)
 
 
 class _Sessions:
@@ -358,8 +363,8 @@ def transcribe_voice(request: Request, audio: UploadFile = File(...),
     spelled letters, so the app records and we transcribe server-side.
     The clip is piped to OpenAI and discarded — nothing is stored or logged."""
     ip = request.client.host if request.client else "unknown"
-    if (retry := _ratelimit.attempt(ip)) is not None:
-        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+    if (retry := _ratelimit.voice(ip)) is not None:
+        return _refusal(429, "voice_limit", "Too many tries. Please try again later.",
                         headers={"Retry-After": str(int(retry))})
 
     blob = audio.file.read(MAX_AUDIO_BYTES + 1)
@@ -454,7 +459,12 @@ APPLIANCE_PHOTO_INSTRUCTIONS = """You see a photo taken inside a Pakistani home.
 intent is 'add_appliances' when at least one appliance is visible; 'other' when the photo shows none.
 
 Count ONLY appliances actually visible — never invent ones that might be in other rooms.
-Do not skip the small things — bulbs, tube lights, chargers and switches are appliances too and are easily overlooked."""
+Do not skip the small things — bulbs, tube lights, chargers and switches are appliances too and are easily overlooked.
+
+Be conservative — a low-quality frame invites guesses, and every guess lands on the user's bill:
+- A wall socket, switch, plug or wire is NOT an appliance — a charger only counts when the charger brick itself is clearly visible.
+- A plain box, cabinet or junction panel is NOT a UPS/inverter — only report one when the unit is clearly identifiable (floor unit with batteries/cabling or a labelled wall unit).
+- If you are not confident an object is a specific appliance, leave it out — the user can add missing items by voice. Fewer true items beats extra invented ones."""
 
 
 def _clamp_appliance_items(data: dict) -> dict:
@@ -520,8 +530,8 @@ async def appliance_spec(request: Request, file: UploadFile = File(...)):
     """Close-up of one appliance/sticker → name + brand + model + watts, with
     where the watts came from ('label', V×A 'calc', 'web', or nothing)."""
     ip = request.client.host if request.client else "unknown"
-    if (retry := _ratelimit.attempt(ip)) is not None:
-        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+    if (retry := _ratelimit.scan(ip)) is not None:
+        return _refusal(429, "scan_limit", "Too many scans. Please try again later.",
                         headers={"Retry-After": str(int(retry))})
 
     suffix = Path(file.filename or "").suffix.lower()
@@ -625,8 +635,8 @@ def parse_voice(body: VoiceParseBody, request: Request):
     """One appliance-listing transcript → structured items for the on-device
     confirm step. Stateless — the transcript is used and discarded."""
     ip = request.client.host if request.client else "unknown"
-    if (retry := _ratelimit.attempt(ip)) is not None:
-        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+    if (retry := _ratelimit.voice(ip)) is not None:
+        return _refusal(429, "voice_limit", "Too many tries. Please try again later.",
                         headers={"Retry-After": str(int(retry))})
 
     api_key = os.getenv("OPENAI_API_KEY")
@@ -794,8 +804,8 @@ def _num_urdu(token: str) -> str:
 @router.post("/voice/tts")
 def voice_tts(body: TtsBody, request: Request):
     ip = request.client.host if request.client else "unknown"
-    if (retry := _ratelimit.attempt(ip)) is not None:
-        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+    if (retry := _ratelimit.voice(ip)) is not None:
+        return _refusal(429, "voice_limit", "Too many tries. Please try again later.",
                         headers={"Retry-After": str(int(retry))})
 
     api_key = os.getenv("OPENAI_API_KEY")
@@ -865,8 +875,8 @@ class AskBody(BaseModel):
 @router.post("/voice/ask")
 def ask_bill(body: AskBody, request: Request):
     ip = request.client.host if request.client else "unknown"
-    if (retry := _ratelimit.attempt(ip)) is not None:
-        return _refusal(429, "lookup_limit", "Too many tries. Please try again later.",
+    if (retry := _ratelimit.voice(ip)) is not None:
+        return _refusal(429, "voice_limit", "Too many tries. Please try again later.",
                         headers={"Retry-After": str(int(retry))})
 
     api_key = os.getenv("OPENAI_API_KEY")

@@ -1164,10 +1164,12 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
     <div className="tip-list">
       {tips.map(({ tip, from }) => <div key={tip.id} className="tip-row">
         <p className="tip-text">{tip.text}</p>
-        <p className="hint">{tip.savingUnits != null
-          ? (rate != null ? TP.savingRs(tip.savingUnits, Math.round(tip.savingUnits * rate)) : TP.saving(tip.savingUnits))
-          : TP.noSavingEstimate}
-          {from?.name ? ` · ${from.name}` : ''}</p>
+        <p className="hint">{from?.name && from.watts != null
+          ? `${TP.usesUnits(from.name, applianceKwh(from))} · `
+          : (from?.name ? `${from.name} · ` : '')}
+          {tip.savingUnits != null
+            ? (rate != null ? TP.savingRs(tip.savingUnits, Math.round(tip.savingUnits * rate)) : TP.saving(tip.savingUnits))
+            : TP.noSavingEstimate}</p>
       </div>)}
     </div>
   </section>
