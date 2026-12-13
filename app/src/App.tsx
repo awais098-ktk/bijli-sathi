@@ -257,32 +257,35 @@ export function App() {
           <span className="mic-hint">{listening ? S.listeningHint : S.micHint}</span>
         </button>
         {partial && <p className="partial">“{partial}”</p>}
+        <div className="typed hero-typed">
+          <div className="typed-row">
+            <input id="ref" dir="ltr" inputMode="numeric" placeholder={S.typePlaceholder} value={typed}
+              onChange={(e) => setTyped(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && submitTyped()}/>
+            <button type="button" onClick={submitTyped} disabled={!typed.trim()}>✓</button>
+          </div>
+        </div>
       </section>
       {bills.length > 0 && (() => {
         const last = bills[0]
         return <button type="button" className="lastbill" onClick={() => {
           setActiveBill(billKey(last)); saveActiveBillKey(billKey(last)); setStage({ name: 'bill', saved: last })
         }}>
-          <span className="lastbill-title">{S.lastBill}</span>
+          <span className="lastbill-title">{S.lastBill} · <span dir="ltr">{last.bill.month ?? ''}</span></span>
           <span className="lastbill-stats">
-            <span>⚡ <strong dir="ltr">{last.bill.units_kwh ?? '—'}</strong></span>
-            <span>💵 <strong dir="ltr">{last.bill.amount_due_pkr != null ? last.bill.amount_due_pkr.toLocaleString('en-PK') : '—'}</strong></span>
+            <span>⚡ <strong dir="ltr">{last.bill.units_kwh ?? '—'}</strong> <small>{S.units}</small></span>
+            <span>💵 <strong dir="ltr">{last.bill.amount_due_pkr != null ? last.bill.amount_due_pkr.toLocaleString('en-PK') : '—'}</strong> <small>{S.rupees}</small></span>
             <span>📅 <strong dir="ltr">{last.bill.due_date ?? '—'}</strong></span>
           </span>
-          <span className="lastbill-month" dir="ltr">{last.bill.month ?? ''}</span>
+          <span className="lastbill-view">{S.viewBill}</span>
         </button>
       })()}
-      <div className="typed">
-        <label htmlFor="ref">{S.orType}</label>
-        <div className="typed-row">
-          <input id="ref" dir="ltr" inputMode="numeric" placeholder={S.typePlaceholder} value={typed}
-            onChange={(e) => setTyped(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && submitTyped()}/>
-          <button type="button" onClick={submitTyped} disabled={!typed.trim()}>✓</button>
-        </div>
-      </div>
-      <div className="photo-row">
-        <label className={`photo-btn${photoBusy ? ' is-busy' : ''}`}>
-          {photoBusy ? S.photoWait : S.photoCta}
+      <div className="quick-grid">
+        <button type="button" className="qtile" onClick={() => setTab('tips')}>
+          <span className="qtile-ic qic-green">💡</span><span>{S.quickTips}</span></button>
+        <button type="button" className="qtile" onClick={() => setTab('appliances')}>
+          <span className="qtile-ic qic-blue">🔌</span><span>{S.quickAppliances}</span></button>
+        <label className={`qtile${photoBusy ? ' is-busy' : ''}`}>
+          <span className="qtile-ic qic-amber">📷</span><span>{photoBusy ? S.photoWait : S.quickPhoto}</span>
           <input type="file" accept="image/*,application/pdf" hidden disabled={photoBusy}
             onChange={(e) => {
               const f = e.currentTarget.files?.[0]
@@ -290,9 +293,13 @@ export function App() {
               if (f) void uploadPhoto(f)
             }}/>
         </label>
-        <p className="hint">{S.photoHint}</p>
-        {photoErr && <p className="warn">{photoErr}</p>}
+        <button type="button" className="qtile" onClick={() => {
+          if (bills[0]) { setActiveBill(billKey(bills[0])); saveActiveBillKey(billKey(bills[0])); setStage({ name: 'bill', saved: bills[0] }) }
+        }}>
+          <span className="qtile-ic qic-purple">💬</span><span>{S.quickAsk}</span></button>
       </div>
+      <p className="hint" style={{ textAlign: 'center' }}>{S.photoHint}</p>
+      {photoErr && <p className="warn">{photoErr}</p>}
       {bills.length > 0 && <details className="saved saved-dd">
         <summary><span>{S.myBills}</span><span className="dd-count">{bills.length}</span></summary>
         <div className="saved-list">
@@ -372,8 +379,11 @@ export function App() {
     {tab === 'tips' && <TipsScreen appliances={appliances} bills={bills} activeKey={activeBill} meterName={meterName} />}
 
     <nav className="tabs" aria-label="main">
+      <button type="button" className={`tab${tab === 'bill' && stage.name === 'home' ? ' is-on' : ''}`}
+        onClick={() => { setTab('bill'); setStage({ name: 'home' }) }}>{S.homeTab}</button>
       {(['bill', 'appliances', 'tips'] as const).map((t) =>
-        <button key={t} type="button" className={`tab${tab === t ? ' is-on' : ''}`}
+        <button key={t} type="button"
+          className={`tab${tab === t && !(t === 'bill' && stage.name === 'home') ? ' is-on' : ''}`}
           onClick={() => setTab(t)}>{TABS[t]}</button>)}
     </nav>
 
@@ -759,6 +769,13 @@ function BillView({ saved, bills, appliances, onBack }: {
   }, [hearing, asking, ask])
 
   return <section className="card">
+    <div className="bill-head">
+      <div className="bill-head-left">
+        <strong className="bill-co" dir="auto">{discoName(saved.disco)}</strong>
+        <small className="bill-ref" dir="ltr">Ref: {refLabel(saved.refNumber)}</small>
+      </div>
+      <span className="ok-badge">✓ {S.infoOk}</span>
+    </div>
     <h2>{S.yourBill} — {bill.month ?? ''}</h2>
     {name && <p className="bill-name" dir="ltr">{name}</p>}
     <div className="stat-grid">
@@ -775,6 +792,21 @@ function BillView({ saved, bills, appliances, onBack }: {
     {bill.payable_after_due_pkr != null &&
       <div className="bignum"><span className="bignum-label">{S.afterDueLabel}</span><span className="bignum-value warn-val">{money(bill.payable_after_due_pkr)}</span></div>}
     {forecast && <p className="forecast-strip">⚠️ {S.forecast(forecast[0], forecast[1])}</p>}
+
+    {(() => {
+      const d = saved.data as Record<string, unknown> | undefined
+      const rows = Array.isArray(d?.bill_history_rows) ? d.bill_history_rows as Record<string, unknown>[] : []
+      const hist = rows.filter((r) => (r.month || r.bill_month) && (r.bill_amount_pkr != null || r.units_kwh != null)).slice(0, 6)
+      if (!hist.length) return null
+      return <div className="hist-block">
+        <h3 className="hist-title">{S.historyTitle}</h3>
+        {hist.map((h, i) => <div className="hist-row" key={i}>
+          <span dir="ltr">{String(h.month ?? h.bill_month)}</span>
+          <span dir="ltr">{h.units_kwh != null ? `${h.units_kwh} ${S.units}` : '—'}</span>
+          <strong dir="ltr">{h.bill_amount_pkr != null ? `Rs ${Number(h.bill_amount_pkr).toLocaleString('en-PK')}` : '—'}</strong>
+        </div>)}
+      </div>
+    })()}
 
     <SlabSection saved={saved} />
     <TrendSection saved={saved} bills={bills} />
@@ -1434,6 +1466,13 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   // peak-shift savings which are priced directly by the tariff delta, so
   // the customer hears "agla bill itna kam", not just units.
   const rate = unitRate(active.bill.amount_due_pkr, active.bill.units_kwh)
+  const priced = tips.map(({ tip, from }) => ({
+    tip, from,
+    rs: tip.savingRs ?? (tip.savingUnits != null && rate != null ? tip.savingUnits * rate : 0),
+    units: tip.savingUnits ?? 0,
+  }))
+  const hero = priced.reduce<typeof priced[number] | null>(
+    (best, t) => (t.rs + t.units > (best ? best.rs + best.units : 0) ? t : best), null)
   const totalUnits = tips.reduce((s, { tip }) => s + (tip.savingUnits ?? 0), 0)
   const peakRs = tips.reduce((s, { tip }) => s + (tip.savingRs ?? 0), 0)
   const totalRs = Math.round((rate != null && totalUnits > 0 ? totalUnits * rate : 0) + peakRs) || null
@@ -1444,23 +1483,35 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
     <h2>{TP.title}</h2>
     <p className="hint">{TP.forMeter(meterName(active.refNumber))}</p>
     <BudgetCard saved={active} mine={mine} />
+    {hero && <div className="tip-hero">
+      <span className="tip-hero-lb">🏆 {S.topTip}</span>
+      <strong className="tip-hero-name">{hero.from?.name ?? top?.name ?? ''}</strong>
+      {hero.from?.watts != null && <span className="tip-hero-u" dir="ltr">
+        ~{applianceKwh(hero.from)} {S.units}/{getLang() === 'en' ? 'mo' : 'مہینہ'}</span>}
+      {hero.rs > 0 && <span className="tip-hero-rs" dir="ltr">
+        ≈ Rs {Math.round(hero.rs).toLocaleString('en-PK')}/{getLang() === 'en' ? 'mo' : 'مہینہ'}</span>}
+    </div>}
     {totalRs != null && <div className="faida-card">
       <strong>{TP.faida(totalRs)}</strong>
       {nextAmount != null && <span>{TP.nextBill(active.bill.amount_due_pkr!, nextAmount)}</span>}
       <small>{TP.rateNote}</small>
     </div>}
-    {top && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
+    {top && !hero?.from && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
     {peak && <p className="hint">{TP.peakNote(getLang() === 'en' ? peak.en : peak.ur, peak.delta)}</p>}
+    <p className="tip-how">{S.tipHow}</p>
     <div className="tip-list">
-      {tips.map(({ tip, from }) => <div key={tip.id} className="tip-row">
-        <p className="tip-text">{tip.text}</p>
-        <p className="hint">{from?.name && from.watts != null
-          ? `${TP.usesUnits(from.name, applianceKwh(from))} · `
-          : (from?.name ? `${from.name} · ` : '')}
-          {tip.savingUnits != null
-            ? (rate != null ? TP.savingRs(tip.savingUnits, Math.round(tip.savingUnits * rate)) : TP.saving(tip.savingUnits))
-            : tip.savingRs != null ? TP.peakSave(tip.savingRs)
-            : TP.noSavingEstimate}</p>
+      {priced.map(({ tip, from }, i) => <div key={tip.id} className="tip-row">
+        <span className={`tip-ic tic-${i % 4}`} aria-hidden="true">{tip.savingRs != null && tip.savingUnits == null ? '⏰' : '💡'}</span>
+        <div className="tip-body">
+          <p className="tip-text">{tip.text}</p>
+          <p className="hint">{from?.name && from.watts != null
+            ? `${TP.usesUnits(from.name, applianceKwh(from))} · `
+            : (from?.name ? `${from.name} · ` : '')}
+            {tip.savingUnits != null
+              ? (rate != null ? TP.savingRs(tip.savingUnits, Math.round(tip.savingUnits * rate)) : TP.saving(tip.savingUnits))
+              : tip.savingRs != null ? TP.peakSave(tip.savingRs)
+              : TP.noSavingEstimate}</p>
+        </div>
       </div>)}
     </div>
   </section>

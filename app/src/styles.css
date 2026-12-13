@@ -303,9 +303,10 @@ body {
   border: 0; border-radius: 14px; background: transparent; color: var(--muted); cursor: pointer;
 }
 .tab::before { font-size: 22px; line-height: 1; }
-.tab:nth-child(1)::before { content: '🧾'; }
-.tab:nth-child(2)::before { content: '🔌'; }
-.tab:nth-child(3)::before { content: '💡'; }
+.tab:nth-child(1)::before { content: '🏠'; }
+.tab:nth-child(2)::before { content: '🧾'; }
+.tab:nth-child(3)::before { content: '🔌'; }
+.tab:nth-child(4)::before { content: '💡'; }
 .tab.is-on { background: var(--accent-soft); color: var(--accent); }
 
 /* Appliances list */
@@ -342,9 +343,10 @@ body {
 /* Savings tips */
 .tip-list { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
 .tip-row {
-  padding: 14px 14px 14px 16px; background: var(--accent-soft); border-radius: 14px;
-  border-inline-start: 3px solid var(--accent);
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
 }
+[data-theme='light'] .tip-row { box-shadow: 0 3px 12px rgba(23,53,42,.06); }
 .tip-text { margin: 0 0 6px; font-size: 16px; line-height: 1.7; }
 
 /* Bill name + voice Q&A */
@@ -578,3 +580,75 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- Redesign pass: quick tiles, hero extras, bill header, history, tips ---------- */
+
+/* typed row inside the emerald hero — white field on gradient */
+.hero-typed { margin-top: 14px; }
+.hero-typed input { background: #fff; border-color: transparent; color: #17352a; }
+.hero-typed button { background: rgba(255,255,255,.95); color: var(--accent); }
+
+/* Quick-action tile grid on home */
+.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+.qtile {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 14px 4px; font-size: 12px; font-weight: 700; text-align: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  color: var(--ink); cursor: pointer;
+}
+[data-theme='light'] .qtile { box-shadow: 0 4px 14px rgba(23,53,42,.07); }
+.qtile:hover { border-color: var(--accent); }
+.qtile:active { transform: scale(.97); }
+.qtile.is-busy { opacity: .6; pointer-events: none; }
+.qtile-ic {
+  width: 42px; height: 42px; border-radius: 12px; font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+}
+.qic-green { background: rgba(16,185,129,.14); }
+.qic-blue { background: rgba(59,130,246,.14); }
+.qic-amber { background: rgba(245,158,11,.14); }
+.qic-purple { background: rgba(139,92,246,.14); }
+
+/* Bill header — company + ref + retrieved badge */
+.bill-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.bill-head-left { display: flex; flex-direction: column; gap: 2px; }
+.bill-co { font-size: 18px; font-weight: 800; color: var(--accent); }
+.bill-ref { font-size: 12px; color: var(--muted); letter-spacing: .4px; }
+.ok-badge {
+  flex-shrink: 0; padding: 5px 12px; font-size: 12px; font-weight: 700;
+  background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+  border: 1px solid var(--accent);
+}
+
+/* Past-months history table */
+.hist-block { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.hist-title { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.hist-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 7px 0; font-size: 14px; border-bottom: 1px dashed var(--line);
+}
+.hist-row:last-child { border-bottom: 0; }
+.hist-row strong { font-size: 15px; }
+
+/* Tips — hero top-saver + icon chips */
+.tip-hero {
+  display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center;
+  margin-top: 14px; padding: 16px; border-radius: 16px;
+  background: var(--accent-soft); border: 1.5px solid var(--accent);
+}
+.tip-hero-lb { font-size: 13px; font-weight: 700; color: var(--accent); }
+.tip-hero-name { font-size: 22px; font-weight: 800; }
+.tip-hero-u { font-size: 14px; color: var(--muted); }
+.tip-hero-rs { font-size: 17px; font-weight: 700; color: var(--accent); }
+.tip-how { margin: 16px 0 4px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.tip-row { display: flex; gap: 10px; align-items: flex-start; }
+.tip-ic {
+  flex-shrink: 0; width: 38px; height: 38px; margin-top: 4px; border-radius: 10px;
+  font-size: 17px; display: flex; align-items: center; justify-content: center;
+}
+.tic-0 { background: rgba(16,185,129,.14); }
+.tic-1 { background: rgba(59,130,246,.14); }
+.tic-2 { background: rgba(245,158,11,.14); }
+.tic-3 { background: rgba(239,68,68,.14); }
+.tip-body { flex: 1; min-width: 0; }
+.tip-body .hint { margin: 0; }
