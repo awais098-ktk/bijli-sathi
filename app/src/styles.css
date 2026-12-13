@@ -373,6 +373,22 @@ body {
 .budget-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s ease; }
 .budget-fill.over { background: var(--danger); }
 
+/* What-if calculator */
+.whatif-block .hint { margin-top: 8px; }
+.whatif-sel {
+  width: 100%; margin-top: 10px; padding: 10px 12px; font-size: 16px;
+  border: 2px solid var(--line); border-radius: 12px;
+  background: var(--card-solid); color: var(--ink); cursor: pointer;
+}
+.whatif-row { display: flex; gap: 8px; margin-top: 10px; }
+.whatif-row label { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.whatif-row input {
+  padding: 10px 8px; font-size: 16px; text-align: center; border: 2px solid var(--line);
+  border-radius: 10px; background: var(--card-solid); color: var(--ink); width: 100%;
+}
+.whatif-row input:focus { border-color: var(--accent); outline: none; }
+.whatif-out { margin: 12px 0 0; font-size: 18px; font-weight: 700; color: var(--accent); text-align: center; }
+
 /* Company picker + badges */
 .disco-pick {
   display: flex; align-items: center; gap: 10px; justify-content: center;

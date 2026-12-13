@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, ttsAudio, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
-import { canonicalEn, dutyOf, matchCatalog } from './catalog'
+import { CATALOG, canonicalEn, dutyOf, matchCatalog } from './catalog'
 import { explainBill } from './explain'
 import { avgRate, billSoFar, billTrend, slabLadder, trendChange, verifyEnergyCharge, type SoFar } from './slabs'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
@@ -1012,6 +1012,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
       {err && <p className="warn">{err}</p>}
       {note && <p className="hint">{note}</p>}
       <UnitsSummary bills={bills} appliances={mine} activeKey={activeBillKey} />
+      <WhatIfCard bills={bills} activeKey={activeBillKey} />
       <section className="saved">
         <h2>{A.title}{mine.length ? ` — ${A.count(mine.length)}` : ''}</h2>
         {meterRef && !mine.length && <p className="hint">{A.noneForMeter}</p>}
@@ -1281,6 +1282,50 @@ function RoomScanner({ onDone, onCancel }: {
 }
 
 // ------------------------------------------------------------- units (M5)
+
+/** "Kya hoga agar" — a what-if sandbox: pick an appliance (or your own
+ *  watts), set hours and days, see monthly units and rupees instantly
+ *  without touching the saved list. Results update live as you type. */
+function WhatIfCard({ bills, activeKey }: { bills: SavedBill[]; activeKey: string | null }) {
+  const keys = Object.keys(CATALOG)
+  const [sel, setSel] = useState(keys[0])
+  const [watts, setWatts] = useState(String(CATALOG[keys[0]].watts))
+  const [hrs, setHrs] = useState(String(CATALOG[keys[0]].defaultHours))
+  const [days, setDays] = useState('30')
+  const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
+  const rate = active ? avgRate(active) : null
+  const entry = sel !== '__custom' ? CATALOG[sel] : null
+  const w = parseFloat(watts), h = parseFloat(hrs), d = parseFloat(days)
+  const ok = w > 0 && h > 0 && d > 0
+  const units = ok ? Math.round(w * h * d * (entry?.duty ?? 1) / 1000) : null
+  const pkr = units != null && rate != null ? Math.round(units * rate) : null
+  const pick = (v: string) => {
+    setSel(v)
+    const e = CATALOG[v]
+    if (e) { setWatts(String(e.watts)); setHrs(String(e.defaultHours)) }
+  }
+  return <details className="explain whatif-block">
+    <summary>{S.whatIfTitle}</summary>
+    <p className="hint">{S.whatIfPick}</p>
+    <select className="whatif-sel" value={sel} onChange={(e) => pick(e.currentTarget.value)}>
+      {keys.map((k) => <option key={k} value={k}>
+        {getLang() === 'en' ? k : CATALOG[k].ur} — {CATALOG[k].watts}W</option>)}
+      <option value="__custom">{S.whatIfCustom}</option>
+    </select>
+    <div className="whatif-row">
+      <label>{S.whatIfWatts}
+        <input dir="ltr" inputMode="decimal" value={watts} onChange={(e) => setWatts(e.currentTarget.value)} /></label>
+      <label>{S.whatIfHours}
+        <input dir="ltr" inputMode="decimal" value={hrs} onChange={(e) => setHrs(e.currentTarget.value)} /></label>
+      <label>{S.whatIfDays}
+        <input dir="ltr" inputMode="decimal" value={days} onChange={(e) => setDays(e.currentTarget.value)} /></label>
+    </div>
+    {units != null && <>
+      <p className="whatif-out">{S.whatIfResult(units, pkr)}</p>
+      <p className="hint">{S.whatIfRate}{entry?.cycling ? ` · ${U.cyclingNote}` : ''}</p>
+    </>}
+  </details>
+}
 
 function estUnits(a: Appliance): number {
   const duty = a.duty ?? dutyOf(a.en)
