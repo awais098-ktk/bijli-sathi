@@ -234,8 +234,13 @@ export function App() {
 
   return <div className="app">
     <header className="top">
-      <h1>{S.appName}</h1>
-      <p className="tagline">{S.tagline}</p>
+      <span className="logo" aria-hidden="true">🏠</span>
+      <div className="top-txt">
+        <h1>{S.appName}</h1>
+        <p className="tagline">{S.tagline}</p>
+      </div>
+      <button type="button" className="lang-pill" onClick={() => setLang(lang === 'ur' ? 'en' : 'ur')}>
+        {lang === 'ur' ? 'EN' : 'اردو'}</button>
       <button type="button" className="gear" aria-label={S.menu} onClick={() => setMenuOpen(true)}>☰</button>
       {wakeNote && <p className="wake">{S.waking}</p>}
     </header>
@@ -840,8 +845,8 @@ function BillView({ saved, bills, appliances, onBack }: {
     <p className="hint">{S.savedOffline}</p>
     {shared && <p className="hint">{S.shareCopied}</p>}
     <div className="actions">
-      <button type="button" className="ghost" onClick={() => { setShared(false); void shareBill(saved, name || null, () => setShared(true)) }}>{S.shareBill}</button>
-      <button type="button" className="primary" onClick={onBack}>{S.back}</button>
+      <button type="button" className="primary" onClick={() => { setShared(false); void shareBill(saved, name || null, () => setShared(true)) }}>{S.shareBill}</button>
+      <button type="button" className="ghost" onClick={onBack}>{S.back}</button>
     </div>
   </section>
 }
