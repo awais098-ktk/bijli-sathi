@@ -380,6 +380,23 @@ body {
 }
 @keyframes slideup { from { transform: translateY(30px); opacity: 0; } }
 .sheet h3 { margin: 0 0 18px; font-size: 19px; text-align: center; }
+
+/* Voice picker in settings */
+.voice-block { flex-direction: column; align-items: stretch !important; gap: 8px; }
+.voice-list { display: flex; flex-direction: column; gap: 6px; }
+.voice-list .hint { margin: 0 0 4px; }
+.voice-row { display: flex; gap: 8px; align-items: center; }
+.voice-play {
+  width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--card); color: var(--accent); font-size: 14px; cursor: pointer; flex-shrink: 0;
+}
+.voice-row.is-on .voice-play { border-color: var(--accent); }
+.voice-name {
+  flex: 1; text-align: start; padding: 8px 12px; font-size: 15px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer;
+}
+.voice-row.is-on .voice-name { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.voice-reset { color: var(--muted); border-style: dashed; }
 .sheet-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 0; border-top: 1px solid var(--line); font-size: 16px;

@@ -205,3 +205,18 @@ export function saveBudget(refNumber: string, pkr: number | null): void {
   else delete map[refNumber]
   try { localStorage.setItem(BGKEY, JSON.stringify(map)) } catch { /* harmless */ }
 }
+
+// ------------------------------------------------ chosen TTS voice
+
+const VKEY = 'bs_voice_v1'
+
+export function loadVoice(): string | null {
+  try { return localStorage.getItem(VKEY) || null } catch { return null }
+}
+
+export function saveVoice(voice: string | null): void {
+  try {
+    if (voice) localStorage.setItem(VKEY, voice)
+    else localStorage.removeItem(VKEY)
+  } catch { /* harmless */ }
+}

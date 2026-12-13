@@ -16,6 +16,8 @@ export interface BillPayload {
   data: Record<string, unknown>
   charge_layout?: { rows?: { label?: unknown; amount_pkr?: unknown }[] } | null
   model?: string
+  /** Matched tariff/engine context — slab rows, TOU windows, billing kind. */
+  tariff_context?: Record<string, unknown> | null
   /** Canonical number actually used — IESCO renumbered consumers; old numbers resolve to new ones. */
   reference_number?: string
   /** Set only when the number the customer gave was an old-format one. */
@@ -185,13 +187,13 @@ export async function applianceSpec(file: File | Blob): Promise<VoiceParse> {
 }
 
 /** Server-side TTS — a natural voice on every platform, in the UI's language. */
-export async function ttsAudio(text: string, lang = 'ur'): Promise<Blob | null> {
+export async function ttsAudio(text: string, lang = 'ur', voice?: string): Promise<Blob | null> {
   let res: Response
   try {
     res = await fetch(`${API_BASE}/api/voice/tts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text.slice(0, 500), lang }),
+      body: JSON.stringify({ text: text.slice(0, 500), lang, voice: voice ?? null }),
       signal: AbortSignal.timeout(30_000),
     })
   } catch {

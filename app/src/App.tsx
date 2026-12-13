@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
+import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, ttsAudio, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { canonicalEn, dutyOf, matchCatalog } from './catalog'
 import { explainBill } from './explain'
 import { avgRate, billSoFar, billTrend, slabLadder, trendChange, verifyEnergyCharge, type SoFar } from './slabs'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadBudget, loadDisco, loadLang, loadNicknames, loadTheme, saveActiveBillKey, saveAppliances, saveBill, saveBudget, saveDisco, saveLang, saveNickname, saveTheme, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadBudget, loadDisco, loadLang, loadNicknames, loadTheme, loadVoice, saveActiveBillKey, saveAppliances, saveBill, saveBudget, saveDisco, saveLang, saveNickname, saveTheme, saveVoice, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, peakInfoFor, tipsFor, unitRate } from './tips'
 import { localAnswer } from './qa'
@@ -39,6 +39,20 @@ export function App() {
   const [uid] = useState(ensureUid)
   const [menuOpen, setMenuOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
+  const [voice, setVoice] = useState<string | null>(loadVoice)
+  const [previewing, setPreviewing] = useState<string | null>(null)
+  const previewAudio = useRef<HTMLAudioElement | null>(null)
+  const pickVoice = useCallback((v: string | null) => { saveVoice(v); setVoice(v) }, [])
+  const previewVoice = useCallback(async (v: string) => {
+    previewAudio.current?.pause()
+    setPreviewing(v)
+    const blob = await ttsAudio(S.voiceSample, getLang() === 'en' ? 'en' : 'ur', v)
+    if (!blob) { setPreviewing(null); return }
+    const audio = new Audio(URL.createObjectURL(blob))
+    audio.onended = () => { URL.revokeObjectURL(audio.src); if (previewAudio.current === audio) previewAudio.current = null; setPreviewing(null) }
+    previewAudio.current = audio
+    try { await audio.play() } catch { setPreviewing(null) }
+  }, [])
   // Dark by default; "bright" swaps every --var via [data-theme='light'].
   const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
     const t = loadTheme()
@@ -363,6 +377,22 @@ export function App() {
               onClick={() => setTheme('light')}>{S.themeLight}</button>
           </div>
         </div>
+        <div className="sheet-row voice-block">
+          <span>🔊 {S.voiceLabel}</span>
+          <div className="voice-list">
+            <p className="hint">{S.voicePick}</p>
+            {VOICES.map((v) => <div key={v} className={`voice-row${voice === v ? ' is-on' : ''}`}>
+              <button type="button" className="voice-play" disabled={previewing === v}
+                onClick={() => void previewVoice(v)}>
+                {previewing === v ? '…' : '▶'}
+              </button>
+              <button type="button" className="voice-name" dir="ltr"
+                onClick={() => pickVoice(v)}>{v}</button>
+            </div>)}
+            {voice && <button type="button" className="voice-name voice-reset"
+              onClick={() => pickVoice(null)}>nova ({getLang() === 'en' ? 'default' : 'ڈیفالٹ'})</button>}
+          </div>
+        </div>
         <button type="button" className="menu-item"
           onClick={() => { setMenuOpen(false); setGuideOpen(true) }}>
           ❓ {S.guide}<span className="chev" aria-hidden="true">›</span>
@@ -541,6 +571,9 @@ function billContext(saved: SavedBill, appliances: Appliance[]): Record<string, 
 }
 
 const moneyFmt = (v: number | null) => v != null ? `${Math.round(v).toLocaleString('en-PK')} ${S.rupees}` : '—'
+
+/** Voices offered in settings — a spread of tones (nova is the default). */
+const VOICES = ['nova', 'coral', 'shimmer', 'sage', 'fable', 'onyx', 'echo']
 
 /** Slab ladder — how this bill's units climbed the official rate bands, plus
  *  the honest check: does the printed energy charge add up? */

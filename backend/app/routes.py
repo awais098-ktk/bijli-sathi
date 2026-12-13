@@ -745,6 +745,13 @@ class TtsBody(BaseModel):
 
     text: str = Field(min_length=1, max_length=500)
     lang: Literal["ur", "en"] = "ur"
+    voice: str | None = None
+
+
+# gpt-4o-mini-tts voices — the client can pick one; anything else falls back
+# to the configured default rather than erroring.
+_TTS_VOICES = {"alloy", "ash", "ballad", "coral", "echo", "fable", "nova",
+               "onyx", "sage", "shimmer", "verse", "marin", "cedar"}
 
 
 # The Urdu voice reads Urdu script well but mangles English tokens — month
@@ -825,11 +832,12 @@ def voice_tts(body: TtsBody, request: Request):
         return _refusal(503, "tts_disabled", "Voice output is not available right now.")
 
     english = body.lang == "en"
+    voice = body.voice if body.voice in _TTS_VOICES else None
     try:
         client = OpenAI(api_key=api_key)
         speech = client.audio.speech.create(
             model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
-            voice=os.getenv("OPENAI_TTS_VOICE_EN" if english else "OPENAI_TTS_VOICE", "nova"),
+            voice=voice or os.getenv("OPENAI_TTS_VOICE_EN" if english else "OPENAI_TTS_VOICE", "nova"),
             input=body.text if english else _tts_text(body.text),
             response_format="mp3",
             instructions=os.getenv(

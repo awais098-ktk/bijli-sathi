@@ -11,6 +11,7 @@ import { Capacitor } from '@capacitor/core'
 import { TextToSpeech } from '@capacitor-community/text-to-speech'
 import { ttsAudio } from './api'
 import { getLang } from './strings'
+import { loadVoice } from './storage'
 
 const isNative = Capacitor.isNativePlatform()
 
@@ -42,7 +43,7 @@ export function speak(text: string): Promise<boolean> {
   stopVoices()
   const lang = getLang() === 'en' ? 'en-US' : 'ur-PK'
   return (async () => {
-    const blob = await ttsAudio(text, lang.slice(0, 2))
+    const blob = await ttsAudio(text, lang.slice(0, 2), loadVoice() ?? undefined)
     if (blob) {
       const audio = new Audio(URL.createObjectURL(blob))
       audio.onended = () => { URL.revokeObjectURL(audio.src); if (currentAudio === audio) currentAudio = null }
