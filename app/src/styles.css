@@ -63,18 +63,18 @@ body {
 
 /* Hero — the emerald greeting card holding the big mic */
 .hero {
-  position: relative; padding: 20px 18px 24px; border-radius: 26px;
+  position: relative; padding: 14px 14px 16px; border-radius: 22px;
   background: var(--grad); color: #fff;
-  box-shadow: 0 12px 36px rgba(10, 143, 77, .28), inset 0 1px 0 rgba(255,255,255,.2);
+  box-shadow: 0 10px 30px rgba(10, 143, 77, .28), inset 0 1px 0 rgba(255,255,255,.2);
   animation: rise .28s ease both;
 }
-.hero .disco-pick { margin-bottom: 10px; }
+.hero .disco-pick { margin-bottom: 8px; }
 .hero .disco-label { color: rgba(255,255,255,.85); }
 .hero .disco-pick select { background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.3); }
 .hero .disco-pick select option { color: var(--ink); }
-.hero-title { margin: 4px 0 0; font-size: 24px; font-weight: 700; text-align: center; }
-.hero-sub { margin: 4px 0 16px; font-size: 14px; text-align: center; opacity: .88; }
-.hero .mic { background: rgba(255,255,255,.96); color: var(--accent); padding: 30px 20px; box-shadow: 0 8px 26px rgba(0,0,0,.18); }
+.hero-title { margin: 2px 0 0; font-size: 19px; font-weight: 700; text-align: center; }
+.hero-sub { margin: 2px 0 10px; font-size: 13px; text-align: center; opacity: .88; }
+.hero .mic { background: rgba(255,255,255,.96); color: var(--accent); padding: 16px 14px; border-radius: 18px; box-shadow: 0 6px 20px rgba(0,0,0,.16); gap: 5px; }
 .hero .mic-icon { color: var(--accent); }
 .hero .mic-label { color: var(--ink); }
 .hero .mic-hint { color: var(--muted); opacity: 1; }
@@ -84,8 +84,8 @@ body {
 
 /* Last-bill glance on home — one tap opens it */
 .lastbill {
-  display: flex; flex-direction: column; gap: 8px; width: 100%;
-  margin-top: 14px; padding: 16px 18px; text-align: start;
+  display: flex; flex-direction: column; gap: 6px; width: 100%;
+  margin-top: 10px; padding: 12px 14px; text-align: start;
   background: var(--card); border: 1px solid var(--line); border-radius: 20px;
   box-shadow: 0 6px 20px rgba(23, 53, 42, .08); cursor: pointer;
   animation: rise .28s ease both;
@@ -101,8 +101,8 @@ body {
 /* Bill stat cards — three rounded tiles, big numbers */
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 6px; }
 .stat {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 14px 6px; border-radius: 16px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 6px; border-radius: 14px; text-align: center;
   background: var(--card); border: 1px solid var(--line);
 }
 .stat-ic { font-size: 22px; line-height: 1; }
@@ -115,20 +115,20 @@ body {
   background: rgba(251, 191, 36, .12); color: var(--warn); line-height: 1.7;
 }
 
-.app { max-width: 480px; margin: 0 auto; padding: 20px 18px 96px; min-height: 100dvh; }
+.app { max-width: 480px; margin: 0 auto; padding: 10px 14px 84px; min-height: 100dvh; }
 
-.top { text-align: center; margin: 12px 0 24px; position: relative; }
+/* Compact header row — logo left, gear right, tagline tucked under */
+.top { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; position: relative; }
 .top h1 {
-  margin: 0; font-size: 32px;
+  margin: 0; font-size: 24px;
   background: linear-gradient(135deg, #4ade80, #22d3ee);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.tagline { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
-.wake { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
+.tagline { margin: 0; color: var(--muted); font-size: 13px; flex: 1; min-width: 0; }
+.wake { position: absolute; top: 100%; inset-inline-start: 0; margin: 4px 0 0; font-size: 12px; color: var(--warn); }
 .gear {
-  position: absolute; top: 0; inset-inline-end: 0;
-  width: 44px; height: 44px; font-size: 20px; line-height: 1;
-  border: 1px solid var(--line); border-radius: 14px;
+  width: 40px; height: 40px; font-size: 19px; line-height: 1; flex-shrink: 0;
+  border: 1px solid var(--line); border-radius: 12px;
   background: var(--card); color: var(--muted); cursor: pointer;
 }
 .gear:hover { color: var(--ink); border-color: var(--accent); }
@@ -143,9 +143,9 @@ body {
   transition: transform .12s ease;
 }
 .mic:active { transform: scale(.98); }
-.mic-icon { font-size: 52px; line-height: 1; }
-.mic-label { font-size: 22px; font-weight: 700; }
-.mic-hint { font-size: 14px; opacity: .9; }
+.mic-icon { font-size: 34px; line-height: 1; }
+.mic-label { font-size: 17px; font-weight: 700; }
+.mic-hint { font-size: 12px; opacity: .9; }
 .mic.is-live { background: linear-gradient(135deg, #dc2626, #f97316); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { box-shadow: 0 6px 24px rgba(248,113,113,.3); } 50% { box-shadow: 0 6px 40px rgba(248,113,113,.55); } }
 
@@ -166,8 +166,8 @@ body {
 .typed-row button:disabled { background: var(--line); cursor: default; }
 
 .card {
-  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
-  padding: 26px 22px; margin-top: 8px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 18px 16px; margin-top: 8px;
   backdrop-filter: blur(10px); box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
   animation: rise .28s ease both;
 }
@@ -295,11 +295,11 @@ body {
   width: 100%; max-width: 480px; display: flex; gap: 6px;
   background: color-mix(in srgb, var(--card-solid) 88%, transparent);
   border-top: 1px solid var(--line); backdrop-filter: blur(14px);
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
 }
 .tab {
-  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 10px 4px; font-size: 13px; font-weight: 700;
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px; font-size: 12px; font-weight: 700;
   border: 0; border-radius: 14px; background: transparent; color: var(--muted); cursor: pointer;
 }
 .tab::before { font-size: 22px; line-height: 1; }
@@ -584,15 +584,15 @@ body {
 /* ---------- Redesign pass: quick tiles, hero extras, bill header, history, tips ---------- */
 
 /* typed row inside the emerald hero — white field on gradient */
-.hero-typed { margin-top: 14px; }
-.hero-typed input { background: #fff; border-color: transparent; color: #17352a; }
-.hero-typed button { background: rgba(255,255,255,.95); color: var(--accent); }
+.hero-typed { margin-top: 10px; }
+.hero-typed input { background: #fff; border-color: transparent; color: #17352a; padding: 10px 12px; font-size: 17px; }
+.hero-typed button { background: rgba(255,255,255,.95); color: var(--accent); width: 48px; }
 
 /* Quick-action tile grid on home */
-.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
 .qtile {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 14px 4px; font-size: 12px; font-weight: 700; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 4px; font-size: 11px; font-weight: 700; text-align: center;
   background: var(--card); border: 1px solid var(--line); border-radius: 16px;
   color: var(--ink); cursor: pointer;
 }
@@ -601,7 +601,7 @@ body {
 .qtile:active { transform: scale(.97); }
 .qtile.is-busy { opacity: .6; pointer-events: none; }
 .qtile-ic {
-  width: 42px; height: 42px; border-radius: 12px; font-size: 20px;
+  width: 34px; height: 34px; border-radius: 10px; font-size: 17px;
   display: flex; align-items: center; justify-content: center;
 }
 .qic-green { background: rgba(16,185,129,.14); }
