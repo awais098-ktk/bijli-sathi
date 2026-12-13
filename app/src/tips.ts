@@ -5,6 +5,7 @@
  * data (with tariff applicability + last-updated), never hardcoded guesswork.
  */
 import { getLang } from './strings'
+import { dutyOf } from './catalog'
 import type { Appliance } from './storage'
 
 export interface Tip {
@@ -12,27 +13,59 @@ export interface Tip {
   text: string
   /** Rough saving in units/month, or null when it can't be estimated. */
   savingUnits: number | null
+  /** Rough saving in rupees/month from peak shifting — units stay the same,
+   *  the price drops. Null when it can't be estimated. */
+  savingRs?: number | null
 }
 
 /**
- * IESCO peak-hour schedule — only valid for TOU (time-of-use) tariffs.
- * Currently UNAVAILABLE: no verified schedule on hand, so per the
- * requirements the app gives NO peak-hour advice rather than a guessed one.
- * When a verified schedule exists, put it here with its date and the tariff
- * categories it applies to.
+ * Peak-hour guidance comes from the bill's own tariff_context (built backend-
+ * side from notified IESCO schedules + NEPRA TOU rates — never hardcoded
+ * here). Advice shows ONLY when the bill proves it is charged at peak and
+ * off-peak rates; a slab-billed home pays the same rate at every hour, so
+ * telling it to shift loads would be wrong.
  */
-export const PEAK_SCHEDULE: {
-  appliesToCategories: string[]
-  windows: { from: string; to: string }[]
-  lastUpdated: string
-} | null = null
-
-/** Tariff codes that are billed by time-of-use — everything else gets no peak advice. */
-const TOU_HINT = /tou|a-2|a-3|industrial|commercial/i
-
-export function peakAdviceAvailable(consumerCategory: string | null | undefined): boolean {
-  return PEAK_SCHEDULE != null && !!consumerCategory && TOU_HINT.test(consumerCategory)
+export interface PeakInfo {
+  /** Display labels for this month's peak window, e.g. "5–9 PM" / "5 تا 9 بجے". */
+  en: string
+  ur: string
+  /** Extra rupees per unit during peak, from the bill's matched tariff row.
+   *  Null when the row didn't match — the tip then stays unpriced. */
+  delta: number | null
 }
+
+interface _Row { id?: string; peak?: number; off_peak?: number }
+interface _Season { months?: number[]; peak?: { start?: string; end?: string }[] }
+
+function _h12(t: string): string {
+  const h = parseInt((t || '').split(':')[0], 10)
+  if (isNaN(h)) return t
+  return String(h % 12 === 0 ? 12 : h % 12)
+}
+
+/** Peak info for TODAY's month from the saved bill's tariff context; null
+ *  when the bill isn't TOU or no verified schedule exists. */
+export function peakInfoFor(data: Record<string, unknown> | undefined): PeakInfo | null {
+  const tc = data?.tariff_context as Record<string, any> | undefined
+  if (!tc) return null
+  const isTou = tc.billing?.kind === 'time_of_use' || tc.tou_rates?.match?.status === 'applies'
+  if (!isTou) return null
+  const ph = tc.peak_hours
+  const seasons = Array.isArray(ph?.seasons) ? (ph.seasons as _Season[]) : []
+  const month = new Date().getMonth() + 1
+  const season = seasons.find((s) => Array.isArray(s.months) && s.months.includes(month))
+  const w = season?.peak?.[0]
+  if (!w?.start || !w.end) return null
+  const rows = Array.isArray(tc.tou_rates?.rows) ? (tc.tou_rates.rows as _Row[]) : []
+  const row = rows.find((r) => r.id === tc.tou_rates?.match?.row_id)
+  const delta = row?.peak != null && row?.off_peak != null ? +(row.peak - row.off_peak).toFixed(2) : null
+  const pm = (h: string) => `${_h12(h)} PM`
+  return { en: `${pm(w.start)}–${pm(w.end)}`, ur: `${_h12(w.start)} تا ${_h12(w.end)} بجے`, delta }
+}
+
+/** Appliances whose run-TIME the user controls — shifting them out of peak
+ *  doesn't cut units, it cuts the rate those units are billed at. */
+const PEAK_FLEX = /washing|washer|iron|istri|motor|pump|geyser|water heat|microwave|oven|kettle|charger|dispenser|toaster/i
 
 /** Per-appliance advice. `f` = rough fraction of that appliance's monthly
  *  estimate the habit could save; null = honest "can't quantify". */
@@ -93,9 +126,11 @@ const TIP_BOOK: { match: (en: string) => boolean; id: string; ur: string; en: st
 const GENERIC_TIP_UR = 'دن کے وقت خالی کمرے کی لائٹ اور پنکھے بند رکھیں — چھوٹی عادتیں جمع ہو کر یونٹس بنتی ہیں'
 const GENERIC_TIP_EN = 'Keep lights and fans off in empty rooms — small habits add up to units'
 
-/** Units one appliance estimates per month (shared with the breakdown). */
-export function applianceKwh(a: Pick<Appliance, 'watts' | 'qty' | 'hoursPerDay'>): number {
-  return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 / 1000)
+/** Units one appliance estimates per month (shared with the breakdown).
+ *  Duty-cycle appliances draw rated watts only part of their "on" time. */
+export function applianceKwh(a: Pick<Appliance, 'watts' | 'qty' | 'hoursPerDay' | 'en' | 'duty'>): number {
+  const duty = a.duty ?? dutyOf(a.en)
+  return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 * duty / 1000)
 }
 
 /** Effective Rs per unit — what this bill actually charged per kWh, taxes
@@ -108,8 +143,10 @@ export function unitRate(amountDue: number | null, units: number | null): number
 }
 
 /** Build the tips list for this meter's appliances — biggest eater first.
- *  Returns the appliance key each tip came from, so the UI can name it. */
-export function tipsFor(appliances: Appliance[]): { tip: Tip; from: Appliance }[] {
+ *  `peak` comes from the bill's tariff context; when present, each flexible
+ *  appliance also gets a peak-shift tip priced at the peak/off-peak delta.
+ *  Returns the appliance each tip came from, so the UI can name it. */
+export function tipsFor(appliances: Appliance[], peak?: PeakInfo | null): { tip: Tip; from: Appliance }[] {
   const out: { tip: Tip; from: Appliance }[] = []
   const seen = new Set<string>()
   const ranked = appliances
@@ -118,14 +155,29 @@ export function tipsFor(appliances: Appliance[]): { tip: Tip; from: Appliance }[
   const en = getLang() === 'en'
   for (const a of ranked) {
     const rule = TIP_BOOK.find((r) => r.match(a.en))
-    if (!rule || seen.has(rule.id)) continue
-    seen.add(rule.id)
-    const est = applianceKwh(a)
-    out.push({
-      tip: { id: rule.id, text: en ? rule.en : rule.ur,
-        savingUnits: rule.f != null ? Math.max(1, Math.round(est * rule.f)) : null },
-      from: a,
-    })
+    if (rule && !seen.has(rule.id)) {
+      seen.add(rule.id)
+      const est = applianceKwh(a)
+      out.push({
+        tip: { id: rule.id, text: en ? rule.en : rule.ur,
+          savingUnits: rule.f != null ? Math.max(1, Math.round(est * rule.f)) : null },
+        from: a,
+      })
+    }
+    if (peak && PEAK_FLEX.test(a.en)) {
+      const kwh = applianceKwh(a)
+      out.push({
+        tip: {
+          id: `peak-${a.id}`,
+          text: en
+            ? `Run the ${a.name} outside peak hours (${peak.en}) — every peak unit costs ${peak.delta != null ? `~Rs ${peak.delta}` : 'more'}`
+            : `${a.name} پیک وقت (${peak.ur}) کے علاوہ چلائیں — پیک کی ہر یونٹ ${peak.delta != null ? `~${peak.delta} روپے` : 'زیادہ'} مہنگی ہوتی ہے`,
+          savingUnits: null,
+          savingRs: peak.delta != null ? Math.max(1, Math.round(kwh * peak.delta)) : null,
+        },
+        from: a,
+      })
+    }
   }
   if (!out.length) out.push({
     tip: { id: 'generic', text: en ? GENERIC_TIP_EN : GENERIC_TIP_UR, savingUnits: null },

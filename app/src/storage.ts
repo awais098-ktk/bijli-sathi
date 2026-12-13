@@ -64,6 +64,9 @@ export interface Appliance {
   usage?: string
   /** Compressor/thermostat appliance — estimate is approximate by nature. */
   cycling: boolean
+  /** Duty-cycle fraction of "on" hours at rated draw (fridge ≈ 0.4). 1 = full
+   *  draw whenever on. Falls back to the catalog when absent. */
+  duty?: number
   addedAt: string
 }
 

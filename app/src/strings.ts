@@ -246,6 +246,9 @@ const TP_UR = {
   nextBill: (from: number, to: number) => `اگلا بل ${from.toLocaleString('en-PK')} → تقریباً ${to.toLocaleString('en-PK')} روپے ہو سکتا ہے`,
   rateNote: 'آپ کے بل کی اوسط فی یونٹ قیمت سے — تخمینی بچت ہے',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} یونٹ/مہینہ`,
+  peakNote: (w: string, d: number | null) =>
+    `⏰ پیک وقت آج کل: ${w} — اس وقت ہر یونٹ ${d != null ? `~${d} روپے` : 'زیادہ'} مہنگی ہوتی ہے`,
+  peakSave: (rs: number) => `وقت بدلنے سے اگلے بل پر ~${rs.toLocaleString('en-PK')} روپے تک`,
   noSavingEstimate: 'کتنا بچے گا یہ اندازہ نہیں لگا سکتے',
   noAppliances: 'پہلے "آلات" ٹیب سے آلات بتائیے — تب آپ کے حساب کے مشورے بنیں گے',
   noBill: 'پہلے اپنا بل لائیے — مشورے اسی نمبر کے آلات پر بنتے ہیں',
@@ -261,6 +264,9 @@ const TP_EN: typeof TP_UR = {
   nextBill: (from: number, to: number) => `Next bill could drop ${from.toLocaleString('en-PK')} → ~${to.toLocaleString('en-PK')}`,
   rateNote: 'Priced at your bill’s average per-unit rate — an estimate',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} units/mo`,
+  peakNote: (w: string, d: number | null) =>
+    `⏰ Peak time these days: ${w} — every unit then costs ${d != null ? `~Rs ${d}` : 'extra'} more`,
+  peakSave: (rs: number) => `up to ~Rs ${rs.toLocaleString('en-PK')} off the next bill by shifting`,
   noSavingEstimate: 'Can’t estimate the saving',
   noAppliances: 'Add appliances on the "Appliances" tab first — tips follow your list',
   noBill: 'Fetch your bill first — tips are per meter',

@@ -11,18 +11,22 @@ export interface CatalogEntry {
   cycling: boolean
   defaultHours: number
   aliases: string[]
+  /** Fraction of stated "on" hours the appliance actually draws rated power —
+   *  a fridge's compressor runs ~40% of the time it's plugged in. 1 = draws
+   *  full watts whenever on. Absent means 1. */
+  duty?: number
 }
 
 export const CATALOG: Record<string, CatalogEntry> = {
   'ceiling fan':      { ur: 'پنکھا',            watts: 75,   cycling: false, defaultHours: 10, aliases: ['fan', 'pankha', 'پنکھا', 'ceeling fan'] },
   'pedestal fan':     { ur: 'اسٹینڈ پنکھا',      watts: 60,   cycling: false, defaultHours: 10, aliases: ['stand fan', 'bracket fan', 'table fan'] },
   'exhaust fan':      { ur: 'ایگزاسٹ فین',       watts: 25,   cycling: false, defaultHours: 6,  aliases: ['exhaust'] },
-  'fridge':           { ur: 'فریج',             watts: 150,  cycling: true,  defaultHours: 10, aliases: ['refrigerator', 'frij', 'فریج', 'deep fridge'] },
-  'freezer':          { ur: 'فریزر',            watts: 150,  cycling: true,  defaultHours: 10, aliases: ['deep freezer'] },
-  'ac':               { ur: 'اے سی',            watts: 1800, cycling: true,  defaultHours: 6,  aliases: ['air conditioner', 'ac', 'a.c', 'ایسی', 'split'] },
-  'ac 1 ton':         { ur: 'اے سی (ایک ٹن)',    watts: 1200, cycling: true,  defaultHours: 6,  aliases: ['1 ton ac', 'ek ton ac', 'ac 1 ton', 'inverter ac 1 ton'] },
-  'ac 1.5 ton':       { ur: 'اے سی (ڈیڑھ ٹن)',   watts: 1800, cycling: true,  defaultHours: 6,  aliases: ['1.5 ton ac', 'dedh ton ac', 'ac 1.5 ton', 'ac 1.5-ton', 'inverter ac', 'inverter ac 1.5 ton', 'sawa ton ac'] },
-  'ac 2 ton':         { ur: 'اے سی (دو ٹن)',     watts: 2400, cycling: true,  defaultHours: 6,  aliases: ['2 ton ac', 'do ton ac', 'ac 2 ton', 'inverter ac 2 ton'] },
+  'fridge':           { ur: 'فریج',             watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['refrigerator', 'frij', 'فریج', 'deep fridge'] },
+  'freezer':          { ur: 'فریزر',            watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['deep freezer'] },
+  'ac':               { ur: 'اے سی',            watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['air conditioner', 'ac', 'a.c', 'ایسی', 'split'] },
+  'ac 1 ton':         { ur: 'اے سی (ایک ٹن)',    watts: 1200, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1 ton ac', 'ek ton ac', 'ac 1 ton', 'inverter ac 1 ton'] },
+  'ac 1.5 ton':       { ur: 'اے سی (ڈیڑھ ٹن)',   watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1.5 ton ac', 'dedh ton ac', 'ac 1.5 ton', 'ac 1.5-ton', 'inverter ac', 'inverter ac 1.5 ton', 'sawa ton ac'] },
+  'ac 2 ton':         { ur: 'اے سی (دو ٹن)',     watts: 2400, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['2 ton ac', 'do ton ac', 'ac 2 ton', 'inverter ac 2 ton'] },
   'air cooler':       { ur: 'ایئر کولر',         watts: 180,  cycling: false, defaultHours: 10, aliases: ['cooler', 'room cooler', 'desert cooler'] },
   'led bulb':         { ur: 'ایل ای ڈی بلب',     watts: 9,    cycling: false, defaultHours: 6,  aliases: ['led', 'led light', 'led lamp'] },
   'energy saver':     { ur: 'اینرجی سیور',       watts: 20,   cycling: false, defaultHours: 6,  aliases: ['saver', 'cfl', 'energy saver bulb'] },
@@ -38,7 +42,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   'laptop':           { ur: 'لیپ ٹاپ',           watts: 65,   cycling: false, defaultHours: 6,  aliases: [] },
   'electric heater':  { ur: 'الیکٹرک ہیٹر',      watts: 1500, cycling: false, defaultHours: 4,  aliases: ['heater', 'room heater', 'blower heater'] },
   'geyser':           { ur: 'گیزر',             watts: 2000, cycling: false, defaultHours: 2,  aliases: ['electric geyser', 'water heater', 'instant geyser'] },
-  'water dispenser':  { ur: 'واٹر ڈسپنسر',       watts: 500,  cycling: true,  defaultHours: 4,  aliases: ['dispenser'] },
+  'water dispenser':  { ur: 'واٹر ڈسپنسر',       watts: 500,  cycling: true,  defaultHours: 4,  duty: 0.5,  aliases: ['dispenser'] },
   'toaster':          { ur: 'ٹوسٹر',            watts: 800,  cycling: false, defaultHours: 0.5, aliases: [] },
   'electric oven':    { ur: 'الیکٹرک اوون',      watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['oven', 'baking oven'] },
   'sewing machine':   { ur: 'سلائی مشین',        watts: 100,  cycling: false, defaultHours: 1,  aliases: ['silai machine'] },
@@ -50,7 +54,12 @@ export const CATALOG: Record<string, CatalogEntry> = {
   'laptop charger':   { ur: 'لیپ ٹاپ چارجر',     watts: 65,   cycling: true,  defaultHours: 4,  aliases: ['laptop adapter', 'laptop charging'] },
   // A UPS/inverter only draws real power while charging its batteries after
   // an outage — standby draw is small. cycling marks that duty cycle.
-  'ups/inverter':     { ur: 'یو پی ایس/انورٹر',   watts: 150,  cycling: true,  defaultHours: 4,  aliases: ['ups', 'inverter', 'homage', 'inverex', 'battery backup'] },
+  'ups/inverter':     { ur: 'یو پی ایس/انورٹر',   watts: 150,  cycling: true,  defaultHours: 4,  duty: 0.5,  aliases: ['ups', 'inverter', 'homage', 'inverex', 'battery backup'] },
+}
+
+/** Duty-cycle factor for a name — 1 when the catalog has none. */
+export function dutyOf(name: string): number {
+  return matchCatalog(name)?.duty ?? 1
 }
 
 const _norm = (s: string) =>

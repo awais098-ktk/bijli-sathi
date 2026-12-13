@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
-import { canonicalEn, matchCatalog } from './catalog'
+import { canonicalEn, dutyOf, matchCatalog } from './catalog'
 import { explainBill } from './explain'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
 import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadLang, loadNicknames, loadTheme, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveLang, saveNickname, saveTheme, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
-import { applianceKwh, tipsFor, unitRate } from './tips'
+import { applianceKwh, peakInfoFor, tipsFor, unitRate } from './tips'
 import { localAnswer } from './qa'
 import { A, applyLang, C, DISCOS, discoName, EX, getLang, S, TABS, TP, U, type Lang } from './strings'
 
@@ -673,6 +673,7 @@ function toAppliance(item: ParsedAppliance, refNumber: string): Appliance {
     model: item.model ?? undefined,
     hoursPerDay: item.hours_per_day ?? cat?.defaultHours ?? 6,
     cycling: cat?.cycling ?? false,
+    duty: cat?.duty,
     addedAt: new Date().toISOString(),
   }
 }
@@ -1103,7 +1104,8 @@ function RoomScanner({ onDone, onCancel }: {
 // ------------------------------------------------------------- units (M5)
 
 function estUnits(a: Appliance): number {
-  return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 / 1000)
+  const duty = a.duty ?? dutyOf(a.en)
+  return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 * duty / 1000)
 }
 
 /** Bill-vs-appliances summary inside the آلات screen — the three numbers stay
@@ -1141,14 +1143,19 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   const mine = appliances.filter((a) => a.refNumber === active.refNumber)
   if (!mine.length) return <section className="card center"><p className="err-text">{TP.noAppliances}</p></section>
 
-  const tips = tipsFor(mine)
+  // Peak-hour info comes from the bill's own tariff context — only a bill
+  // actually charged at peak/off-peak rates gets peak advice.
+  const peak = peakInfoFor(active.data)
+  const tips = tipsFor(mine, peak)
   const top = mine.filter((a) => a.watts != null).sort((x, y) => applianceKwh(y) - applianceKwh(x))[0]
 
-  // The "faida" — savings priced in rupees at this bill's average rate, so
+  // The "faida" — savings priced in rupees at this bill's average rate, plus
+  // peak-shift savings which are priced directly by the tariff delta, so
   // the customer hears "agla bill itna kam", not just units.
   const rate = unitRate(active.bill.amount_due_pkr, active.bill.units_kwh)
   const totalUnits = tips.reduce((s, { tip }) => s + (tip.savingUnits ?? 0), 0)
-  const totalRs = rate != null && totalUnits > 0 ? Math.round(totalUnits * rate) : null
+  const peakRs = tips.reduce((s, { tip }) => s + (tip.savingRs ?? 0), 0)
+  const totalRs = Math.round((rate != null && totalUnits > 0 ? totalUnits * rate : 0) + peakRs) || null
   const nextAmount = totalRs != null && active.bill.amount_due_pkr != null
     ? Math.max(0, Math.round(active.bill.amount_due_pkr - totalRs)) : null
 
@@ -1161,6 +1168,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
       <small>{TP.rateNote}</small>
     </div>}
     {top && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
+    {peak && <p className="hint">{TP.peakNote(getLang() === 'en' ? peak.en : peak.ur, peak.delta)}</p>}
     <div className="tip-list">
       {tips.map(({ tip, from }) => <div key={tip.id} className="tip-row">
         <p className="tip-text">{tip.text}</p>
@@ -1169,6 +1177,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
           : (from?.name ? `${from.name} · ` : '')}
           {tip.savingUnits != null
             ? (rate != null ? TP.savingRs(tip.savingUnits, Math.round(tip.savingUnits * rate)) : TP.saving(tip.savingUnits))
+            : tip.savingRs != null ? TP.peakSave(tip.savingRs)
             : TP.noSavingEstimate}</p>
       </div>)}
     </div>

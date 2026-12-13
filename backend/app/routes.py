@@ -36,6 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import iesco_portal, iesco_refresolve, iesco_sanitize
 from .bill_extractor import BillExtractionError, REPAIRABLE_FIELDS, check_bill_file, extract_bill_file, extract_bill_text, reconcile_bill_reads, repair_bill_fields, suspect_bill_fields, verify_bill_file
+from .tariffs.context import tariff_context
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +243,7 @@ def lookup_bill(body: LookupBody, request: Request):
             data.update(repair_bill_fields(text, missing))
         except Exception:
             logger.exception("Field repair pass failed")
+    _attach_tariff_context(data)
     bill = {
         "month": data.get("bill_month"),
         "amount_due_pkr": data.get("payable_by_due_date_pkr"),
@@ -260,7 +262,17 @@ MAX_PHOTO_BYTES = 12 * 1024 * 1024
 PHOTO_SUFFIXES = {".pdf", ".jpg", ".jpeg", ".png"}
 
 
+def _attach_tariff_context(data: dict) -> None:
+    """Peak hours, TOU rates and the billing kind for this bill — worked out
+    from the bill's own printed values. Never breaks the fetch on bad data."""
+    try:
+        data["tariff_context"] = tariff_context(data)
+    except Exception:
+        logger.exception("tariff context failed — bill returned without it")
+
+
 def _bill_payload(result: dict, data: dict, charge_layout: dict | None, reference: str | None) -> dict:
+    _attach_tariff_context(data)
     return {
         "bill": {
             "month": data.get("bill_month"),
