@@ -13,7 +13,7 @@
   --line: rgba(148, 163, 184, .18);
   --grad: linear-gradient(135deg, #16a34a, #0891b2);
   --ring: 0 0 0 3px rgba(34, 197, 94, .28);
-  font-family: 'Noto Naskh Arabic', 'Noto Sans', system-ui, sans-serif;
+  font-family: 'Noto Sans Arabic', 'Noto Sans', system-ui, sans-serif;
 }
 :root[data-theme='light'] {
   --bg: #f2f5fb;
@@ -29,6 +29,11 @@
   --line: #d8e0ee;
 }
 * { box-sizing: border-box; }
+/* Body text runs on the cleaner Sans Arabic; Naskh stays for headings — the
+   identity font where it reads big, the fast font where it reads long. */
+h1, h2, h3, .bignum-value, .sheet h3, summary, .ref-big {
+  font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Noto Sans', system-ui, sans-serif;
+}
 ::selection { background: rgba(34, 197, 94, .35); }
 button { transition: all .15s ease; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
@@ -138,6 +143,22 @@ body {
 }
 .ghost:hover { border-color: var(--accent); color: var(--accent); }
 .ghost:active { transform: scale(.98); }
+
+/* Skeleton shimmer — a placeholder card reads faster than a spinner */
+.skel-card { display: flex; flex-direction: column; gap: 12px; align-items: center; margin-bottom: 14px; }
+.skel-line {
+  height: 16px; border-radius: 8px; width: 60%;
+  background: linear-gradient(90deg, var(--line) 25%, rgba(148,163,184,.35) 50%, var(--line) 75%);
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.4s ease infinite;
+}
+.skel-line.w40 { width: 40%; }
+.skel-line.w60 { width: 60%; }
+.skel-line.w70 { width: 70%; }
+.skel-line.w80 { width: 80%; }
+.skel-line.w90 { width: 90%; }
+@keyframes skel-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel-line { animation: none; } }
 
 .spinner {
   width: 48px; height: 48px; margin: 0 auto 8px; border-radius: 50%;

@@ -323,7 +323,10 @@ export function App() {
       onCancel={() => setStage({ name: 'home' })}/>}
 
     {tab === 'bill' && stage.name === 'fetching' && <section className="card center">
-      <div className="spinner" aria-hidden="true"/>
+      <div className="skel-card" aria-hidden="true">
+        <div className="skel-line w40"/><div className="skel-line w80"/>
+        <div className="skel-line w60"/><div className="skel-line w70"/>
+      </div>
       <h2>{S.fetching}</h2>
       <p className="hint">{S.fetchingHint}</p>
       <div className="ref-big small" dir="ltr">{formatRef(stage.digits)}</div>
@@ -917,7 +920,9 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     const built = items.map((i) => toAppliance(i, meterRef))
     setPending(built)
     setHidx(0)
-    setHval('')
+    // Pre-fill the catalog/typical hours — the user confirms with one tap
+    // instead of typing; their own number still wins if they change it.
+    setHval(String(built[0]?.hoursPerDay ?? ''))
     setAstage('hours')
   }, [items, meterRef])
 
@@ -938,7 +943,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     } else {
       setPending(next)
       setHidx(hidx + 1)
-      setHval('')
+      setHval(String(next[hidx + 1]?.hoursPerDay ?? ''))
     }
   }, [hidx, pending, appliances, update, meterRef])
 
@@ -1080,6 +1085,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     {astage === 'hours' && cur && <section className="card center">
       <h2>{A.hoursQ(cur.name)}</h2>
       <p className="hint">{A.hoursHint} · {hidx + 1}/{pending.length}</p>
+      <p className="hint">{A.hoursPrefilled}</p>
       <div className="usage-pick">
         <div className="seg">
           <button type="button" className={hUnit === 'h' ? 'is-on' : ''} onClick={() => setHunit('h')}>{A.unitH}</button>
@@ -1219,7 +1225,36 @@ function RoomScanner({ onDone, onCancel }: {
     setFoundList(combined())
   }
 
-  const finish = () => {
+  const [finalizing, setFinalizing] = useState(false)
+
+  /** One last high-detail frame — the careful pass that catches what the
+   *  fast low-detail sweeps missed, merged in like any other frame. */
+  const finish = async () => {
+    frames.current = MAX_FRAMES // stop the low-detail loop
+    setFinalizing(true)
+    try {
+      const v = videoRef.current
+      if (v?.videoWidth) {
+        const scale = Math.min(1, 1280 / v.videoWidth)
+        const c = document.createElement('canvas')
+        c.width = Math.round(v.videoWidth * scale)
+        c.height = Math.round(v.videoHeight * scale)
+        c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height)
+        const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.85))
+        if (blob) {
+          const parsed = await appliancePhoto(blob, 'high')
+          for (const item of parsed.items) {
+            const k = keyOf(item.name)
+            if (!k) continue
+            const prev = foundMap.current.get(k)
+            const qty = Math.max(prev?.quantity ?? 0, item.quantity || 1)
+            foundMap.current.set(k, { ...item, quantity: qty })
+          }
+          setFoundList(combined())
+        }
+      }
+    } catch { /* the careful pass is best-effort — the sweep's tally stands */ }
+    setFinalizing(false)
     const items = combined()
     const heard = items.map((i) => `${Math.round(i.quantity || 1)} ${i.name}`).join(', ')
     onDone(items, heard)
@@ -1237,9 +1272,10 @@ function RoomScanner({ onDone, onCancel }: {
       {camErr
         ? <p className="warn" style={{ margin: 0 }}>{camErr}</p>
         : <p className="hint" style={{ margin: 0 }}>{A.liveHint}</p>}
-      <button type="button" className="ghost" onClick={nextRoom}>{A.nextRoom}</button>
-      <button type="button" className="primary" onClick={finish}>{A.liveStop}</button>
-      <button type="button" className="ghost" onClick={onCancel}>{S.back}</button>
+      <button type="button" className="ghost" onClick={nextRoom} disabled={finalizing}>{A.nextRoom}</button>
+      <button type="button" className="primary" onClick={() => void finish()} disabled={finalizing}>
+        {finalizing ? A.rechecking : A.liveStop}</button>
+      <button type="button" className="ghost" onClick={onCancel} disabled={finalizing}>{S.back}</button>
     </div>
   </div>
 }
