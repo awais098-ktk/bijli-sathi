@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { canonicalEn, dutyOf, matchCatalog } from './catalog'
 import { explainBill } from './explain'
+import { avgRate, billSoFar, billTrend, slabLadder, trendChange, verifyEnergyCharge, type SoFar } from './slabs'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
-import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadDisco, loadLang, loadNicknames, loadTheme, saveActiveBillKey, saveAppliances, saveBill, saveDisco, saveLang, saveNickname, saveTheme, type Appliance, type SavedBill } from './storage'
+import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadBudget, loadDisco, loadLang, loadNicknames, loadTheme, saveActiveBillKey, saveAppliances, saveBill, saveBudget, saveDisco, saveLang, saveNickname, saveTheme, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
 import { applianceKwh, peakInfoFor, tipsFor, unitRate } from './tips'
 import { localAnswer } from './qa'
@@ -539,6 +540,106 @@ function billContext(saved: SavedBill, appliances: Appliance[]): Record<string, 
   }
 }
 
+const moneyFmt = (v: number | null) => v != null ? `${Math.round(v).toLocaleString('en-PK')} ${S.rupees}` : '—'
+
+/** Slab ladder — how this bill's units climbed the official rate bands, plus
+ *  the honest check: does the printed energy charge add up? */
+function SlabSection({ saved }: { saved: SavedBill }) {
+  const ladder = slabLadder(saved)
+  const verdict = verifyEnergyCharge(saved)
+  if (!ladder && !verdict) return null
+  return <details className="explain slab-block">
+    <summary>{S.slabsTitle}</summary>
+    {ladder && <dl>
+      {ladder.fills.map((f, i) => <div key={i} className={`ex-row slab-row${f.top ? ' slab-top' : ''}`}>
+        <dt dir="auto">{f.slab}</dt>
+        <dd>
+          <span dir="ltr">{f.units} × {f.variable}</span>
+          <strong dir="ltr">{moneyFmt(f.pkr)}</strong>
+          {f.top && <small className="slab-here">{S.slabYouHere}</small>}
+        </dd>
+      </div>)}
+    </dl>}
+    {ladder?.nextRate != null && <p className="hint">{S.slabNext(ladder.nextSlab ?? '', ladder.nextRate)}</p>}
+    <p className="hint">{S.slabNote}</p>
+    {verdict && <p className={`verdict ${verdict.ok ? 'verdict-ok' : 'verdict-warn'}`}>
+      {verdict.ok ? S.verifyOk : S.verifyDiff(Math.round(verdict.diff))}
+    </p>}
+    {!ladder && <p className="hint">{S.slabNoRates}</p>}
+  </details>
+}
+
+/** Month-over-month — saved bills for this meter as bars. */
+function TrendSection({ saved, bills }: { saved: SavedBill; bills: SavedBill[] }) {
+  const trend = billTrend(bills, saved.refNumber)
+  if (trend.length < 2) return null
+  const maxAmt = Math.max(...trend.map((p) => p.amount ?? 0), 1)
+  return <details className="explain trend-block">
+    <summary>{S.compareTitle}</summary>
+    <div className="trend-bars">
+      {trend.map((p, i) => {
+        const prev = trend[i - 1]
+        const ch = i > 0 ? trendChange(p.amount, prev?.amount ?? null) : null
+        const pct = ch == null ? null : Math.round(Math.abs(ch) * 100)
+        const isCur = p.key === `${saved.refNumber}|${saved.bill.month}`
+        return <div key={p.key} className={`trend-col${isCur ? ' is-current' : ''}`}>
+          <span className="trend-val" dir="ltr">{p.amount != null ? Math.round(p.amount).toLocaleString('en-PK') : '—'}</span>
+          <div className="trend-bar" style={{ height: `${Math.max(4, Math.round(((p.amount ?? 0) / maxAmt) * 72))}px` }} />
+          <span className="trend-mon" dir="ltr">{p.month}</span>
+          {pct != null && <span className={`trend-ch ${ch! > 0 ? 'up' : 'down'}`}>{ch! > 0 ? S.compareMore(pct) : S.compareLess(pct)}</span>}
+        </div>
+      })}
+    </div>
+  </details>
+}
+
+/** "Ab tak ka bill" — current meter reading → straight-line month-end estimate. */
+function SoFarSection({ saved }: { saved: SavedBill }) {
+  const [reading, setReading] = useState('')
+  const [result, setResult] = useState<SoFar | null | 'bad'>(null)
+  const hasReading = Array.isArray((saved.data as Record<string, unknown> | null)?.meter_reading_rows)
+    && ((saved.data as Record<string, unknown>).meter_reading_rows as unknown[]).length > 0
+  if (!hasReading) return null
+  const go = () => {
+    const r = parseFloat(reading.replace(/,/g, ''))
+    if (!Number.isFinite(r)) { setResult('bad'); return }
+    setResult(billSoFar(saved, r) ?? 'bad')
+  }
+  return <details className="explain sofar-block">
+    <summary>{S.sofarTitle}</summary>
+    <p className="hint">{S.sofarHint}</p>
+    <div className="sofar-input">
+      <input type="text" inputMode="numeric" value={reading} dir="ltr"
+        placeholder={S.sofarPlaceholder}
+        onChange={(e) => setReading(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') go() }} />
+      <button type="button" className="mini-mic" onClick={go}>{S.sofarGo}</button>
+    </div>
+    {result === 'bad' && <p className="warn">{S.sofarBad}</p>}
+    {result && result !== 'bad' && <div className="sofar-result">
+      <p>{S.sofarResult(result.consumed, result.days, result.projectedUnits)}</p>
+      {result.projectedPkr != null && <p className="hint">{S.sofarMoney(result.projectedPkr)}</p>}
+    </div>}
+  </details>
+}
+
+/** Share a one-line bill summary — navigator.share where present, else copy. */
+async function shareBill(saved: SavedBill, meterName: string | null, onCopied: () => void) {
+  const lines = [
+    `${discoName(saved.disco)} ${getLang() === 'en' ? 'bill' : 'بل'} — ${saved.bill.month ?? ''}`,
+    meterName ? `${meterName}` : null,
+    `${getLang() === 'en' ? 'Amount' : 'رقم'}: ${moneyFmt(saved.bill.amount_due_pkr)}`,
+    `${getLang() === 'en' ? 'Units' : 'یونٹس'}: ${saved.bill.units_kwh ?? '—'}`,
+    `${getLang() === 'en' ? 'Due' : 'آخری تاریخ'}: ${saved.bill.due_date ?? '—'}`,
+    `— Bijli Sathi`,
+  ].filter(Boolean).join('\n')
+  try {
+    if (navigator.share) { await navigator.share({ text: lines }); return }
+  } catch { return } // user cancelled native share
+  try { await navigator.clipboard.writeText(lines) } catch { /* no clipboard */ }
+  onCopied()
+}
+
 function BillView({ saved, bills, appliances, onBack }: {
   saved: SavedBill; bills: SavedBill[]; appliances: Appliance[]; onBack: () => void
 }) {
@@ -562,6 +663,7 @@ function BillView({ saved, bills, appliances, onBack }: {
     .filter((b) => b.refNumber === saved.refNumber && b.bill.amount_due_pkr != null)
     .map((b) => b.bill.amount_due_pkr!)
   const forecast = history.length >= 2 ? [Math.min(...history), Math.max(...history)] : null
+  const [shared, setShared] = useState(false)
 
   const [hearing, setHearing] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -612,6 +714,10 @@ function BillView({ saved, bills, appliances, onBack }: {
       <div className="bignum"><span className="bignum-label">{S.afterDueLabel}</span><span className="bignum-value warn-val">{money(bill.payable_after_due_pkr)}</span></div>}
     {forecast && <p className="hint">{S.forecast(forecast[0], forecast[1])}</p>}
 
+    <SlabSection saved={saved} />
+    <TrendSection saved={saved} bills={bills} />
+    <SoFarSection saved={saved} />
+
     <div className="ask">
       <p className="hint">{S.askHint}</p>
       <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={toggleAskMic} disabled={asking}>
@@ -638,7 +744,11 @@ function BillView({ saved, bills, appliances, onBack }: {
     </details>
 
     <p className="hint">{S.savedOffline}</p>
-    <div className="actions"><button type="button" className="primary" onClick={onBack}>{S.back}</button></div>
+    {shared && <p className="hint">{S.shareCopied}</p>}
+    <div className="actions">
+      <button type="button" className="ghost" onClick={() => { setShared(false); void shareBill(saved, name || null, () => setShared(true)) }}>{S.shareBill}</button>
+      <button type="button" className="primary" onClick={onBack}>{S.back}</button>
+    </div>
   </section>
 }
 
@@ -1134,6 +1244,37 @@ function UnitsSummary({ bills, appliances, activeKey }: {
 
 // ------------------------------------------------------------- tips (M6)
 
+/** Monthly target — estimated appliance bill vs a rupee goal the user sets. */
+function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
+  const [budget, setBudget] = useState<number | null>(() => loadBudget(saved.refNumber))
+  const [draft, setDraft] = useState('')
+  const rate = avgRate(saved)
+  const estUnits = mine.reduce((s, a) => s + applianceKwh(a), 0)
+  const estPkr = rate != null ? Math.round(estUnits * rate) : null
+  const setTarget = () => {
+    const v = parseFloat(draft.replace(/,/g, ''))
+    if (Number.isFinite(v) && v > 0) { saveBudget(saved.refNumber, v); setBudget(v); setDraft('') }
+  }
+  return <div className="budget-card">
+    <strong>{S.budgetTitle}</strong>
+    {budget == null
+      ? <div className="sofar-input">
+          <input type="text" inputMode="numeric" value={draft} dir="ltr" placeholder={S.budgetSet}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') setTarget() }} />
+          <button type="button" className="mini-mic" onClick={setTarget}>✓</button>
+        </div>
+      : <>
+          {estPkr != null && <p className={estPkr > budget ? 'warn' : 'hint'}>
+            {estPkr > budget ? S.budgetOver(estPkr, estPkr - budget) : S.budgetUnder(estPkr, budget)}
+          </p>}
+          {estPkr != null && <div className="budget-bar"><div className={`budget-fill${estPkr > budget ? ' over' : ''}`}
+            style={{ width: `${Math.min(100, Math.round((estPkr / budget) * 100))}%` }} /></div>}
+          <button type="button" className="mini-mic" onClick={() => { saveBudget(saved.refNumber, null); setBudget(null) }}>{S.budgetClear}</button>
+        </>}
+  </div>
+}
+
 function TipsScreen({ appliances, bills, activeKey, meterName }: {
   appliances: Appliance[]; bills: SavedBill[]; activeKey: string | null
   meterName: (ref: string) => string
@@ -1162,6 +1303,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   return <section className="card">
     <h2>{TP.title}</h2>
     <p className="hint">{TP.forMeter(meterName(active.refNumber))}</p>
+    <BudgetCard saved={active} mine={mine} />
     {totalRs != null && <div className="faida-card">
       <strong>{TP.faida(totalRs)}</strong>
       {nextAmount != null && <span>{TP.nextBill(active.bill.amount_due_pkr!, nextAmount)}</span>}

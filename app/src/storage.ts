@@ -11,6 +11,9 @@ export interface SavedBill {
   layout?: BillPayload['charge_layout']
   /** Which company served this bill (PITC slug); absent on older saves. */
   disco?: string
+  /** Matched tariff/engine context — slab rows, TOU windows. Drives slab
+   *  ladder, verification and peak tips; absent on older saves. */
+  tariff_context?: BillPayload['tariff_context']
 }
 
 const KEY = 'bs_bills_v1'
@@ -26,7 +29,7 @@ export function loadBills(): SavedBill[] {
 }
 
 export function saveBill(refNumber: string, payload: BillPayload): SavedBill[] {
-  const entry: SavedBill = { refNumber, fetchedAt: new Date().toISOString(), bill: payload.bill, data: payload.data, layout: payload.charge_layout ?? undefined, disco: payload.disco }
+  const entry: SavedBill = { refNumber, fetchedAt: new Date().toISOString(), bill: payload.bill, data: payload.data, layout: payload.charge_layout ?? undefined, disco: payload.disco, tariff_context: payload.tariff_context }
   const rest = loadBills().filter((b) => !(b.refNumber === refNumber && b.bill.month === payload.bill.month))
   const next = [entry, ...rest].slice(0, 24)
   localStorage.setItem(KEY, JSON.stringify(next))
@@ -175,4 +178,30 @@ export function saveNickname(refNumber: string, name: string): Record<string, st
   else delete map[refNumber]
   try { localStorage.setItem(NKEY, JSON.stringify(map)) } catch { /* harmless */ }
   return map
+}
+
+// ------------------------------------------------ monthly budget target
+
+const BGKEY = 'bs_budget_v1'
+
+function loadBudgets(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(BGKEY)
+    const map = raw ? JSON.parse(raw) : {}
+    return map && typeof map === 'object' ? map : {}
+  } catch {
+    return {}
+  }
+}
+
+export function loadBudget(refNumber: string): number | null {
+  const v = loadBudgets()[refNumber]
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
+}
+
+export function saveBudget(refNumber: string, pkr: number | null): void {
+  const map = loadBudgets()
+  if (pkr && pkr > 0) map[refNumber] = pkr
+  else delete map[refNumber]
+  try { localStorage.setItem(BGKEY, JSON.stringify(map)) } catch { /* harmless */ }
 }

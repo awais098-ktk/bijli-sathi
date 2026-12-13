@@ -313,6 +313,45 @@ body {
 .ex-row dd small { color: var(--muted); font-size: 13px; line-height: 1.6; }
 .explain .mini-mic { margin-top: 8px; }
 
+/* Slab ladder + bill check */
+.slab-row dd { flex-direction: row; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.slab-row.slab-top { background: var(--accent-soft); border-radius: 10px; padding-inline: 8px; }
+.slab-here { color: var(--accent); font-weight: 700; }
+.verdict { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; font-size: 15px; line-height: 1.7; }
+.verdict-ok { background: var(--accent-soft); color: var(--accent); border-inline-start: 3px solid var(--accent); }
+.verdict-warn { background: rgba(251, 191, 36, .12); color: #fbbf24; border-inline-start: 3px solid #fbbf24; }
+
+/* Month-over-month trend bars */
+.trend-bars { display: flex; gap: 10px; align-items: flex-end; justify-content: space-around; padding: 14px 4px 6px; }
+.trend-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.trend-val { font-size: 12px; font-weight: 700; color: var(--ink); }
+.trend-bar {
+  width: 100%; max-width: 44px; border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, var(--accent), rgba(56, 189, 248, .35));
+}
+.trend-col.is-current .trend-bar { background: linear-gradient(180deg, #34d399, rgba(52, 211, 153, .35)); }
+.trend-mon { font-size: 11px; color: var(--muted); }
+.trend-ch { font-size: 11px; font-weight: 700; }
+.trend-ch.up { color: var(--danger); }
+.trend-ch.down { color: #34d399; }
+
+/* Bill-so-far + budget inputs */
+.sofar-input { display: flex; gap: 8px; margin-top: 10px; }
+.sofar-input input {
+  flex: 1; padding: 10px 14px; font-size: 16px; border: 2px solid var(--line);
+  border-radius: 12px; background: var(--card-solid); color: var(--ink);
+}
+.sofar-input input:focus { border-color: var(--accent); outline: none; }
+.sofar-result { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
+.sofar-result p { margin: 0 0 4px; font-size: 15px; line-height: 1.7; }
+.budget-card { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.budget-card > strong { font-size: 16px; }
+.budget-card .hint, .budget-card .warn { margin-top: 8px; }
+.budget-card .mini-mic { margin-top: 8px; }
+.budget-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 8px; }
+.budget-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s ease; }
+.budget-fill.over { background: var(--danger); }
+
 /* Company picker + badges */
 .disco-pick {
   display: flex; align-items: center; gap: 10px; justify-content: center;
