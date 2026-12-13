@@ -241,19 +241,37 @@ export function App() {
     </header>
 
     {tab === 'bill' && stage.name === 'home' && <>
-      <label className="disco-pick">
-        <span className="disco-label">{S.discoLabel}</span>
-        <select value={disco} onChange={(e) => setDisco(e.currentTarget.value)}>
-          {DISCOS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-      </label>
-      <button type="button" className={`mic${listening ? ' is-live' : ''}`} onClick={toggleMic}
-        aria-label={listening ? S.stop : S.micCta}>
-        <span className="mic-icon">{listening ? '◼' : '🎙'}</span>
-        <span className="mic-label">{listening ? S.listening : S.micCta}</span>
-        <span className="mic-hint">{listening ? S.listeningHint : S.micHint}</span>
-      </button>
-      {partial && <p className="partial">“{partial}”</p>}
+      <section className="hero">
+        <label className="disco-pick">
+          <span className="disco-label">{S.discoLabel}</span>
+          <select value={disco} onChange={(e) => setDisco(e.currentTarget.value)}>
+            {DISCOS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
+        <p className="hero-title">{S.heroTitle}</p>
+        <p className="hero-sub">{S.heroSub}</p>
+        <button type="button" className={`mic${listening ? ' is-live' : ''}`} onClick={toggleMic}
+          aria-label={listening ? S.stop : S.micCta}>
+          <span className="mic-icon">{listening ? '◼' : '🎙'}</span>
+          <span className="mic-label">{listening ? S.listening : S.micCta}</span>
+          <span className="mic-hint">{listening ? S.listeningHint : S.micHint}</span>
+        </button>
+        {partial && <p className="partial">“{partial}”</p>}
+      </section>
+      {bills.length > 0 && (() => {
+        const last = bills[0]
+        return <button type="button" className="lastbill" onClick={() => {
+          setActiveBill(billKey(last)); saveActiveBillKey(billKey(last)); setStage({ name: 'bill', saved: last })
+        }}>
+          <span className="lastbill-title">{S.lastBill}</span>
+          <span className="lastbill-stats">
+            <span>⚡ <strong dir="ltr">{last.bill.units_kwh ?? '—'}</strong></span>
+            <span>💵 <strong dir="ltr">{last.bill.amount_due_pkr != null ? last.bill.amount_due_pkr.toLocaleString('en-PK') : '—'}</strong></span>
+            <span>📅 <strong dir="ltr">{last.bill.due_date ?? '—'}</strong></span>
+          </span>
+          <span className="lastbill-month" dir="ltr">{last.bill.month ?? ''}</span>
+        </button>
+      })()}
       <div className="typed">
         <label htmlFor="ref">{S.orType}</label>
         <div className="typed-row">
@@ -743,12 +761,20 @@ function BillView({ saved, bills, appliances, onBack }: {
   return <section className="card">
     <h2>{S.yourBill} — {bill.month ?? ''}</h2>
     {name && <p className="bill-name" dir="ltr">{name}</p>}
-    <div className="bignum"><span className="bignum-label">{S.amount}</span><span className="bignum-value">{money(bill.amount_due_pkr)}</span></div>
-    <div className="bignum"><span className="bignum-label">{S.dueDate}</span><span className="bignum-value" dir="ltr">{bill.due_date ?? '—'}</span></div>
-    <div className="bignum"><span className="bignum-label">{S.units}</span><span className="bignum-value" dir="ltr">{bill.units_kwh ?? missingNote('billed_units_kwh')}</span></div>
+    <div className="stat-grid">
+      <div className="stat"><span className="stat-ic">⚡</span>
+        <span className="stat-val" dir="ltr">{bill.units_kwh ?? missingNote('billed_units_kwh')}</span>
+        <span className="stat-lb">{S.units}</span></div>
+      <div className="stat stat-main"><span className="stat-ic">💵</span>
+        <span className="stat-val">{money(bill.amount_due_pkr)}</span>
+        <span className="stat-lb">{S.amount}</span></div>
+      <div className="stat"><span className="stat-ic">📅</span>
+        <span className="stat-val" dir="ltr">{bill.due_date ?? '—'}</span>
+        <span className="stat-lb">{S.dueDate}</span></div>
+    </div>
     {bill.payable_after_due_pkr != null &&
       <div className="bignum"><span className="bignum-label">{S.afterDueLabel}</span><span className="bignum-value warn-val">{money(bill.payable_after_due_pkr)}</span></div>}
-    {forecast && <p className="hint">{S.forecast(forecast[0], forecast[1])}</p>}
+    {forecast && <p className="forecast-strip">⚠️ {S.forecast(forecast[0], forecast[1])}</p>}
 
     <SlabSection saved={saved} />
     <TrendSection saved={saved} bills={bills} />

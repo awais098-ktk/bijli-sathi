@@ -110,6 +110,9 @@ const S_UR = {
   whatIfResult: (u: number, rs: number | null) =>
     `~${u} یونٹ/مہینہ${rs != null ? ` ≈ ${rs.toLocaleString('en-PK')} روپے` : ''}`,
   whatIfRate: 'آپ کے بل کے اوسط ریٹ سے — صرف اندازہ',
+  heroTitle: 'اپنی بجلی کا ہمدرد',
+  heroSub: 'بل بولیے، لکھیے یا تصویر دکھائیے',
+  lastBill: 'آخری بل کا خلاصہ',
   photoCta: '📷 بل کی تصویر سے پڑھیں',
   photoHint: 'اُس بل کی تصویر جو آن لائن نہ ملے — JPG، PNG یا PDF',
   photoWait: 'تصویر پڑھی جا رہی ہے — ایک منٹ لگ سکتا ہے…',
@@ -248,6 +251,9 @@ const S_EN: typeof S_UR = {
   whatIfResult: (u: number, rs: number | null) =>
     `~${u} units/mo${rs != null ? ` ≈ Rs ${rs.toLocaleString('en-PK')}` : ''}`,
   whatIfRate: 'At your bill’s average rate — an estimate',
+  heroTitle: 'Your electricity companion',
+  heroSub: 'Speak, type or photograph your bill',
+  lastBill: 'Last bill at a glance',
   fieldMissing: 'Not printed on the bill',
   photoCta: '📷 Read from bill photo',
   photoHint: 'For a bill that isn’t online — JPG, PNG or PDF',

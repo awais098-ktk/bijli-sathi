@@ -151,7 +151,7 @@ export function ensureUid(): string {
 const TKEY = 'bs_theme_v1'
 
 export function loadTheme(): 'dark' | 'light' {
-  try { return localStorage.getItem(TKEY) === 'light' ? 'light' : 'dark' } catch { return 'dark' }
+  try { return localStorage.getItem(TKEY) === 'dark' ? 'dark' : 'light' } catch { return 'light' }
 }
 
 export function saveTheme(theme: 'dark' | 'light'): void {
