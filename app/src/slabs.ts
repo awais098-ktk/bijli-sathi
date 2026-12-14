@@ -168,13 +168,19 @@ export interface SoFar {
  *  projected straight-line to a 30-day month. Honest range in the UI; the
  *  rupee figure uses this bill's average rate, not slab maths (the slab a
  *  mid-month reading lands in is genuinely unknown until month end). */
-export function billSoFar(saved: SavedBill, currentReading: number): SoFar | null {
+/** The meter's last billed reading — what counting restarted from. */
+export function lastBilledReading(saved: SavedBill): number | null {
   const d = (saved.data ?? {}) as Record<string, unknown>
   const rows = Array.isArray(d.meter_reading_rows) ? d.meter_reading_rows as Record<string, unknown>[] : []
   const readings = rows
     .map((r) => (typeof r.present_reading === 'number' ? r.present_reading : null))
     .filter((v): v is number => v !== null)
-  const lastReading = readings.length ? Math.max(...readings) : null
+  return readings.length ? Math.max(...readings) : null
+}
+
+export function billSoFar(saved: SavedBill, currentReading: number): SoFar | null {
+  const d = (saved.data ?? {}) as Record<string, unknown>
+  const lastReading = lastBilledReading(saved)
   const day = parseDay(String(d.reading_date ?? saved.bill.reading_date ?? ''))
   if (!lastReading || !day || currentReading <= lastReading) return null
   const days = Math.max(1, Math.round((Date.now() - +day) / 86400000))

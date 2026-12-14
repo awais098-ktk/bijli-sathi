@@ -44,9 +44,9 @@ export function ruCodeOf(transcript: string): 'U' | 'R' {
   return /\brural\b|\bar\b|\bآر\b|\bدهاتی\b|\bدیہاتی\b/.test(t) ? 'R' : 'U'
 }
 
-/** 09146310750806 → "09 14631 0750806" (the printed grouping). */
+/** 09146310750806 → "09 14631 0750806" (the printed grouping — 14 digits). */
 export function formatRef(digits: string): string {
-  return [digits.slice(0, 2), digits.slice(2, 7), digits.slice(7, 13)].filter(Boolean).join(' ')
+  return [digits.slice(0, 2), digits.slice(2, 7), digits.slice(7)].filter(Boolean).join(' ')
 }
 
 /** Spelled-out letters for the captcha code: "ay bee five" → "ab5". */
@@ -61,6 +61,17 @@ const LETTER_WORDS: Record<string, string> = {
   y: 'y', why: 'y', z: 'z', zed: 'z', zee: 'z', double: '',
 }
 
+/** English letter names the way an Urdu speaker says them — whisper writes
+ *  the Urdu script form. (کے/او are common Urdu words, but in the captcha
+ *  step the whole transcript IS the code, so the overlap is safe.) */
+const UR_LETTERS: Record<string, string> = {
+  'اے': 'a', 'بی': 'b', 'سی': 'c', 'ڈی': 'd', 'ای': 'e', 'ایف': 'f',
+  'جی': 'g', 'ایچ': 'h', 'آئی': 'i', 'جے': 'j', 'کے': 'k', 'ایل': 'l',
+  'ایم': 'm', 'این': 'n', 'او': 'o', 'پی': 'p', 'کیو': 'q', 'آر': 'r',
+  'ایس': 's', 'ٹی': 't', 'یو': 'u', 'وی': 'v', 'ڈبلیو': 'w', 'ایکس': 'x',
+  'وائی': 'y', 'زی': 'z', 'زیڈ': 'z', 'زڈ': 'z',
+}
+
 export function captchaCharsOf(transcript: string): string {
   let out = ''
   let times = 0 // "double em" → mm, "triple three" → 333
@@ -71,7 +82,10 @@ export function captchaCharsOf(transcript: string): string {
     if (lower === 'triple') { times = 3; continue }
     let piece = ''
     if (LETTER_WORDS[lower] !== undefined) piece = LETTER_WORDS[lower]
+    else if (UR_LETTERS[word]) piece = UR_LETTERS[word]
     else if (EN_WORDS[lower]) piece = EN_WORDS[lower]
+    else if (UR_WORDS[word]) piece = UR_WORDS[word]
+    else if (ROMAN_UR[lower]) piece = ROMAN_UR[lower]
     else { for (const ch of word) if (/[a-z0-9]/i.test(ch)) piece += ch }
     if (times > 0) { while (times-- > 0) out += piece } else out += piece
   }

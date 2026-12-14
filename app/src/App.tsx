@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, ttsAudio, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { CATALOG, canonicalEn, dutyOf, matchCatalog } from './catalog'
 import { explainBill } from './explain'
-import { avgRate, billSoFar, billTrend, slabLadder, trendChange, verifyEnergyCharge, type SoFar } from './slabs'
+import { avgRate, billSoFar, billTrend, lastBilledReading, slabLadder, trendChange, verifyEnergyCharge, type SoFar } from './slabs'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
@@ -468,8 +468,10 @@ function ConfirmView({ digits, ru, onDigits, onRu, onConfirm, onCancel }: {
   const toggleMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) return
+    // No example words in the prompt — on silence whisper echoes the prompt
+    // itself, which once turned "haan" into a phantom confirmation.
     const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
-      'The speaker confirms a number: "haan" or "theek hai" means yes, "nahi" means no, "wapas" means go back — or they repeat the 14-digit reference number.',
+      'The speaker confirms or corrects a reference number in Urdu or English.',
       20_000)
     session.current = s
     setHearing(true)
@@ -534,7 +536,7 @@ function CaptchaView({ image, retry, resolved, onSubmit, onCancel }: {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported || busy) return
     const s = listen('en-US', (text) => setCode(captchaCharsOf(text)),
-      'The speaker spells out a six character captcha code as letter names and digits, like "em el you three es gee".',
+      'The speaker spells out a captcha code as letter names and digits.',
       10_000)
     session.current = s
     setHearing(true)
@@ -674,9 +676,10 @@ function SoFarSection({ saved }: { saved: SavedBill }) {
     if (!Number.isFinite(r)) { setResult('bad'); return }
     setResult(billSoFar(saved, r) ?? 'bad')
   }
+  const lastReading = lastBilledReading(saved)
   return <details className="explain sofar-block">
     <summary>{S.sofarTitle}</summary>
-    <p className="hint">{S.sofarHint}</p>
+    <p className="hint">{S.sofarHint}{lastReading != null && <> {S.sofarLast(lastReading)}</>}</p>
     <div className="sofar-input">
       <input type="text" inputMode="numeric" value={reading} dir="ltr"
         placeholder={S.sofarPlaceholder}
@@ -696,7 +699,8 @@ function SoFarSection({ saved }: { saved: SavedBill }) {
 async function shareBill(saved: SavedBill, meterName: string | null, onCopied: () => void) {
   const lines = [
     `${discoName(saved.disco)} ${getLang() === 'en' ? 'bill' : 'بل'} — ${saved.bill.month ?? ''}`,
-    meterName ? `${meterName}` : null,
+    meterName ? `${getLang() === 'en' ? 'Name' : 'نام'}: ${meterName}` : null,
+    `Ref: ${saved.refNumber}`,
     `${getLang() === 'en' ? 'Amount' : 'رقم'}: ${moneyFmt(saved.bill.amount_due_pkr)}`,
     `${getLang() === 'en' ? 'Units' : 'یونٹس'}: ${saved.bill.units_kwh ?? '—'}`,
     `${getLang() === 'en' ? 'Due' : 'آخری تاریخ'}: ${saved.bill.due_date ?? '—'}`,
@@ -761,7 +765,7 @@ function BillView({ saved, bills, appliances, onBack }: {
     if (hearing) { askSession.current?.stop(); setHearing(false); return }
     if (!speechSupported || asking) return
     const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
-      'The customer asks a short question about their own electricity bill in Urdu or English — e.g. "bill itna zyada kyun aaya", "due date kya hai", "kitne units hain".',
+      'The customer asks a short question about their electricity bill in Urdu or English.',
       10_000)
     askSession.current = s
     setHearing(true)
@@ -917,8 +921,10 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
   const toggleMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) { setErr(S.noSpeech); return }
+    // Generic prompt — an appliance example here made whisper "hear" those
+    // very items out of silence (the phantom 2-fan-1-fridge bug).
     const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
-      'The speaker lists home electric appliances in Urdu, roman Urdu or English — e.g. "do ceiling fans, ek fridge, dedh ton ka AC".',
+      'The speaker lists home electric appliances in Urdu, roman Urdu or English.',
       10_000)
     session.current = s
     setHearing(true)
@@ -1014,7 +1020,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) return
     const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
-      'The speaker says how long an appliance runs — in hours, minutes or times per week, e.g. "das ghante", "bees minute", "hafte mein do baar".',
+      'The speaker says how long an appliance runs — hours, minutes, or times per week.',
       6_000)
     session.current = s
     setHearing(true)
@@ -1075,7 +1081,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
       {err && <p className="warn">{err}</p>}
       {note && <p className="hint">{note}</p>}
       <UnitsSummary bills={bills} appliances={mine} activeKey={activeBillKey} />
-      <WhatIfCard bills={bills} activeKey={activeBillKey} />
+      <WhatIfCard bills={bills} activeKey={activeBillKey} meterRef={meterRef} appliances={appliances} update={update} />
       <section className="saved">
         <h2>{A.title}{mine.length ? ` — ${A.count(mine.length)}` : ''}</h2>
         {meterRef && !mine.length && <p className="hint">{A.noneForMeter}</p>}
@@ -1349,23 +1355,44 @@ function RoomScanner({ onDone, onCancel }: {
 /** "Kya hoga agar" — a what-if sandbox: pick an appliance (or your own
  *  watts), set hours and days, see monthly units and rupees instantly
  *  without touching the saved list. Results update live as you type. */
-function WhatIfCard({ bills, activeKey }: { bills: SavedBill[]; activeKey: string | null }) {
+function WhatIfCard({ bills, activeKey, meterRef, appliances, update }: {
+  bills: SavedBill[]; activeKey: string | null; meterRef: string | null
+  appliances: Appliance[]; update: (l: Appliance[]) => void
+}) {
   const keys = Object.keys(CATALOG)
   const [sel, setSel] = useState(keys[0])
   const [watts, setWatts] = useState(String(CATALOG[keys[0]].watts))
   const [hrs, setHrs] = useState(String(CATALOG[keys[0]].defaultHours))
-  const [days, setDays] = useState('30')
+  const [freq, setFreq] = useState<'day' | 'week'>('day')
+  const [added, setAdded] = useState(false)
   const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
   const rate = active ? avgRate(active) : null
   const entry = sel !== '__custom' ? CATALOG[sel] : null
-  const w = parseFloat(watts), h = parseFloat(hrs), d = parseFloat(days)
-  const ok = w > 0 && h > 0 && d > 0
-  const units = ok ? Math.round(w * h * d * (entry?.duty ?? 1) / 1000) : null
+  const w = parseFloat(watts), h = parseFloat(hrs)
+  const ok = w > 0 && h > 0
+  // Weekly hours × ~4.345 weeks; daily hours × 30 days.
+  const units = ok ? Math.round(w * h * (freq === 'week' ? 4.345 : 30) * (entry?.duty ?? 1) / 1000) : null
   const pkr = units != null && rate != null ? Math.round(units * rate) : null
   const pick = (v: string) => {
     setSel(v)
+    setAdded(false)
     const e = CATALOG[v]
     if (e) { setWatts(String(e.watts)); setHrs(String(e.defaultHours)) }
+  }
+  const addToList = () => {
+    if (!ok || !meterRef) return
+    const perDay = h * (freq === 'week' ? 1 / 7 : 1)
+    const a: Appliance = {
+      id: applianceId(), refNumber: meterRef,
+      en: entry ? sel : 'custom',
+      name: entry ? (getLang() === 'en' ? sel : entry.ur) : sel,
+      qty: 1, watts: w, wattSource: sel === '__custom' ? 'user' : 'typical',
+      hoursPerDay: Math.min(24, perDay), cycling: entry?.cycling ?? false, duty: entry?.duty,
+      usage: A.usageOf(h, 'h', freq === 'week'),
+      addedAt: new Date().toISOString(),
+    }
+    update([a, ...appliances])
+    setAdded(true)
   }
   return <details className="explain whatif-block">
     <summary>{S.whatIfTitle}</summary>
@@ -1380,12 +1407,18 @@ function WhatIfCard({ bills, activeKey }: { bills: SavedBill[]; activeKey: strin
         <input dir="ltr" inputMode="decimal" value={watts} onChange={(e) => setWatts(e.currentTarget.value)} /></label>
       <label>{S.whatIfHours}
         <input dir="ltr" inputMode="decimal" value={hrs} onChange={(e) => setHrs(e.currentTarget.value)} /></label>
-      <label>{S.whatIfDays}
-        <input dir="ltr" inputMode="decimal" value={days} onChange={(e) => setDays(e.currentTarget.value)} /></label>
+      <label>{S.whatIfPer}
+        <span className="seg whatif-seg">
+          <button type="button" className={freq === 'day' ? 'is-on' : ''} onClick={() => setFreq('day')}>{S.whatIfPerDay}</button>
+          <button type="button" className={freq === 'week' ? 'is-on' : ''} onClick={() => setFreq('week')}>{S.whatIfPerWeek}</button>
+        </span></label>
     </div>
     {units != null && <>
       <p className="whatif-out">{S.whatIfResult(units, pkr)}</p>
       <p className="hint">{S.whatIfRate}{entry?.cycling ? ` · ${U.cyclingNote}` : ''}</p>
+      {meterRef && <button type="button" className="mini-mic" disabled={added} onClick={addToList}>
+        {added ? S.whatIfAdded : `＋ ${S.whatIfAdd}`}
+      </button>}
     </>}
   </details>
 }

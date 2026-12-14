@@ -525,6 +525,8 @@ body {
   background: transparent; color: var(--muted); cursor: pointer;
 }
 .seg button.is-on { background: var(--grad); color: #fff; }
+.whatif-seg { display: flex; margin-top: 4px; }
+.whatif-seg button { padding: 8px 14px; font-size: 12px; }
 .uid { font-size: 14px; color: var(--muted); direction: ltr; }
 
 /* Menu item — a full-width row that opens something (e.g. the guide) */

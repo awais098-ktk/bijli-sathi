@@ -49,6 +49,15 @@ export function localAnswer(question: string, saved: SavedBill, appliances: Appl
       ? t(`اس ماہ ${num(units)} یونٹس آئے ہیں`, `${num(units)} units this month`)
       : null
   }
+  // "baqaya nikaal ke is maah ka bill kitna?" — payable minus arrears.
+  if (has(q, 'بقایا', 'baqaya', 'arrear', 'پرانا', 'purana', 'پچھل', 'pichl')
+    && has(q, 'نکال', 'nikaal', 'nikal', 'کاٹ', 'kaat', 'kat', 'minus', 'baghair', 'bagair', 'بغیر', 'bina', 'بنا', 'without', 'maaf', 'معاف', 'chhod', 'چھوڑ', 'hatāo', 'hatao', 'ہٹا')) {
+    if (amount == null) return null
+    if (arrears == null || arrears <= 0) return t('کوئی بقایا نہیں — پورا بل اسی ماہ کا ہے', 'There are no arrears — the whole bill is this month’s')
+    const cur = amount - arrears
+    return t(`بقایا ${num(arrears)} روپے نکالیں تو اس ماہ کا بل ${num(cur)} روپے بنتا ہے`,
+      `Minus the ${num(arrears)} rupees of arrears, this month’s bill comes to ${num(cur)} rupees`)
+  }
   // arrears.
   if (has(q, 'بقایا', 'baqaya', 'arrear', 'پرانا', 'purana', 'outstanding')) {
     return arrears != null && arrears > 0
