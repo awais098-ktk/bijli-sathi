@@ -459,7 +459,8 @@ Extract each appliance they mention:
 - quantity: how many they have; Urdu and roman-Urdu number words count too ("do" = 2, "teen" = 3, "paanch" = 5, "das" = 10). Default 1. "Dedh/sawa" before a size word is the SIZE (1.5 ton), never the count.
 - watts and hours_per_day: only when the user actually stated them, else null.
 
-intent is 'add_appliances' when the user lists appliances to add; 'other' when they said something else (a question, a correction, unrelated words)."""
+intent is 'add_appliances' when the user lists appliances to add; 'other' when they said something else (a question, a correction, unrelated words).
+NEVER invent appliances — if the transcript names no appliance clearly (silence, noise, greetings, unrelated words), return intent 'other' and an empty items list."""
 
 APPLIANCE_PHOTO_INSTRUCTIONS = """You see a photo taken inside a Pakistani home. List every electric appliance actually visible in it.
 

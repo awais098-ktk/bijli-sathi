@@ -16,6 +16,7 @@ import { loadVoice } from './storage'
 const isNative = Capacitor.isNativePlatform()
 
 let currentAudio: HTMLAudioElement | null = null
+let speakGen = 0 // newest speak() wins — a stale slow TTS reply must not play
 
 function stopVoices() {
   if (currentAudio) { currentAudio.pause(); currentAudio = null }
@@ -41,9 +42,14 @@ async function deviceFallback(text: string, lang: string) {
 export function speak(text: string): Promise<boolean> {
   if (!text.trim()) return Promise.resolve(false)
   stopVoices()
+  const gen = ++speakGen
+  const stale = () => gen !== speakGen
   const lang = getLang() === 'en' ? 'en-US' : 'ur-PK'
   return (async () => {
-    const blob = await ttsAudio(text, lang.slice(0, 2), loadVoice() ?? undefined)
+    let blob: Blob | null = null
+    try { blob = await ttsAudio(text, lang.slice(0, 2), loadVoice() ?? undefined) }
+    catch { /* server TTS down/rate-limited — device voice still tries */ }
+    if (stale()) return false
     if (blob) {
       const audio = new Audio(URL.createObjectURL(blob))
       audio.onended = () => { URL.revokeObjectURL(audio.src); if (currentAudio === audio) currentAudio = null }
@@ -51,10 +57,11 @@ export function speak(text: string): Promise<boolean> {
       try { await audio.play(); return true } catch { /* autoplay blocked — fall through */ }
       currentAudio = null
     }
+    if (stale()) return false
     if (isNative) {
       try { await TextToSpeech.speak({ text, lang, rate: 0.95 }); return true } catch { /* fall through */ }
     }
-    await deviceFallback(text, lang)
+    if (!stale()) await deviceFallback(text, lang)
     return false
   })()
 }

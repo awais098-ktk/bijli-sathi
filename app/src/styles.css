@@ -587,6 +587,12 @@ body {
 .faida-card strong { font-size: 18px; }
 .faida-card span { font-size: 15px; opacity: .95; }
 .faida-card small { font-size: 12px; opacity: .8; }
+.faida-src { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid rgba(255,255,255,.18); }
+.faida-src li { font-size: 13px; opacity: .92; padding: 1px 0; }
+.faida-src li::before { content: '• '; color: #4ADE80; }
+.budget-plan { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.budget-plan strong { font-size: 13px; }
+.budget-plan .hint { margin-top: 4px; }
 
 /* Usage entry — minutes/hours × per-day/per-week (iron weekly, rod 20 min) */
 .usage-pick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }

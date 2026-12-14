@@ -97,6 +97,9 @@ const S_UR = {
   budgetSet: 'اس ماہ بل کا ہدف — روپے میں (مثلاً 5000)',
   budgetOver: (est: number, diff: number) => `اندازہ ~${est.toLocaleString('en-PK')} روپے — ہدف سے ~${diff.toLocaleString('en-PK')} زیادہ`,
   budgetUnder: (est: number, target: number) => `اندازہ ~${est.toLocaleString('en-PK')} روپے — ہدف ${target.toLocaleString('en-PK')} کے اندر ہے ✓`,
+  budgetPlan: 'ہدف پورا کرنے کا طریقہ:',
+  budgetCut: (name: string, hrs: number, rs: number) =>
+    `${name} روز ${hrs} گھنٹے کم چلائیں → ~${rs.toLocaleString('en-PK')} روپے کم`,
   budgetClear: 'ہدف ہٹائیں',
   voiceLabel: 'آواز',
   voicePick: 'سن کر پسندیدہ آواز منتخب کریں',
@@ -105,7 +108,7 @@ const S_UR = {
   whatIfTitle: 'کیا ہوگا اگر؟',
   whatIfPick: 'آلہ چنیں یا خود واٹ لکھیں',
   whatIfCustom: 'کوئی اور چیز (خود واٹ)',
-  whatIfHours: 'گھنٹے',
+  whatIfHours: 'کتنی دیر',
   whatIfWatts: 'واٹ',
   whatIfResult: (u: number, rs: number | null) =>
     `~${u} یونٹ/مہینہ${rs != null ? ` ≈ ${rs.toLocaleString('en-PK')} روپے` : ''}`,
@@ -113,6 +116,8 @@ const S_UR = {
   whatIfPer: 'فی',
   whatIfPerDay: 'دن',
   whatIfPerWeek: 'ہفتہ',
+  whatIfUnitH: 'گھنٹے',
+  whatIfUnitMin: 'منٹ',
   whatIfAdd: 'فہرست میں شامل کریں',
   whatIfAdded: 'آلات کی فہرست میں شامل ہو گیا ✓',
   heroTitle: 'اپنی بجلی کا ہمدرد',
@@ -253,6 +258,9 @@ const S_EN: typeof S_UR = {
   budgetSet: "This month's bill target, in rupees (e.g. 5000)",
   budgetOver: (est: number, diff: number) => `Estimate ~Rs ${est.toLocaleString('en-PK')} — ~Rs ${diff.toLocaleString('en-PK')} over target`,
   budgetUnder: (est: number, target: number) => `Estimate ~Rs ${est.toLocaleString('en-PK')} — within the Rs ${target.toLocaleString('en-PK')} target ✓`,
+  budgetPlan: 'How to hit the target:',
+  budgetCut: (name: string, hrs: number, rs: number) =>
+    `Run ${name} ${hrs}h/day less → ~Rs ${rs.toLocaleString('en-PK')} less`,
   budgetClear: 'Remove target',
   voiceLabel: 'Voice',
   voicePick: 'Listen and pick your favourite voice',
@@ -261,7 +269,7 @@ const S_EN: typeof S_UR = {
   whatIfTitle: 'What if?',
   whatIfPick: 'Pick an appliance or enter your own watts',
   whatIfCustom: 'Something else (own watts)',
-  whatIfHours: 'hours',
+  whatIfHours: 'how long',
   whatIfWatts: 'watts',
   whatIfResult: (u: number, rs: number | null) =>
     `~${u} units/mo${rs != null ? ` ≈ Rs ${rs.toLocaleString('en-PK')}` : ''}`,
@@ -269,6 +277,8 @@ const S_EN: typeof S_UR = {
   whatIfPer: 'per',
   whatIfPerDay: 'day',
   whatIfPerWeek: 'week',
+  whatIfUnitH: 'hours',
+  whatIfUnitMin: 'minutes',
   whatIfAdd: 'Add to my list',
   whatIfAdded: 'Added to the appliance list ✓',
   heroTitle: 'Your electricity companion',
@@ -356,6 +366,8 @@ const TP_UR = {
   savingRs: (u: number, rs: number) => `~${u} یونٹ ≈ ${rs.toLocaleString('en-PK')} روپے/مہینہ`,
   faida: (rs: number) => `💰 فائدہ: ~${rs.toLocaleString('en-PK')} روپے/مہینہ بچ سکتے ہیں`,
   nextBill: (from: number, to: number) => `اگلا بل ${from.toLocaleString('en-PK')} → تقریباً ${to.toLocaleString('en-PK')} روپے ہو سکتا ہے`,
+  faidaFrom: (name: string, rs: number) => `${name} سے ~${rs.toLocaleString('en-PK')} روپے`,
+  faidaHow: 'یہ بچت نیچے دیے مشورے ماننے سے بنتی ہے — ہر مشورے کے ساتھ اس کا حصہ لکھا ہے',
   rateNote: 'آپ کے بل کی اوسط فی یونٹ قیمت سے — تخمینی بچت ہے',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} یونٹ/مہینہ`,
   peakNote: (w: string, d: number | null) =>
@@ -374,6 +386,8 @@ const TP_EN: typeof TP_UR = {
   savingRs: (u: number, rs: number) => `~${u} units ≈ Rs ${rs.toLocaleString('en-PK')}/mo`,
   faida: (rs: number) => `💰 The benefit: ~Rs ${rs.toLocaleString('en-PK')}/mo you could save`,
   nextBill: (from: number, to: number) => `Next bill could drop ${from.toLocaleString('en-PK')} → ~${to.toLocaleString('en-PK')}`,
+  faidaFrom: (name: string, rs: number) => `~Rs ${rs.toLocaleString('en-PK')} from ${name}`,
+  faidaHow: 'This saving comes from the tips below — each one shows its share',
   rateNote: 'Priced at your bill’s average per-unit rate — an estimate',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} units/mo`,
   peakNote: (w: string, d: number | null) =>

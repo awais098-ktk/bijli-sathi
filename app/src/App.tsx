@@ -931,10 +931,17 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     setErr('')
     void s.done.then(async (out) => {
       setHearing(false)
-      if (!out.text.trim()) { setErr(S.micErrors[out.error ?? 'heard-nothing']); return }
+      const said = out.text.trim()
+      // Whisper can hallucinate a plausible-sounding line out of silence or
+      // background noise — a transcript with no real word content must not
+      // reach the parser, or it "hears" appliances nobody named.
+      if (!said || !/[a-z0-9\u0600-\u06FF]{3,}/i.test(said) || said.length < 4) {
+        setErr(S.micErrors[out.error ?? 'heard-nothing'])
+        return
+      }
       setAstage('parsing')
       try {
-        const parsed = await parseVoice(out.text)
+        const parsed = await parseVoice(said)
         const real = parsed.items.filter((i) => i.name.trim())
         if (parsed.intent !== 'add_appliances' || !real.length) {
           setErr(A.noItems)
@@ -1364,35 +1371,39 @@ function WhatIfCard({ bills, activeKey, meterRef, appliances, update }: {
   const [watts, setWatts] = useState(String(CATALOG[keys[0]].watts))
   const [hrs, setHrs] = useState(String(CATALOG[keys[0]].defaultHours))
   const [freq, setFreq] = useState<'day' | 'week'>('day')
-  const [added, setAdded] = useState(false)
+  const [unit, setUnit] = useState<'h' | 'min'>('h')
+  const [addedId, setAddedId] = useState<string | null>(null)
   const active = bills.find((b) => billKey(b) === activeKey) ?? bills[0]
   const rate = active ? avgRate(active) : null
   const entry = sel !== '__custom' ? CATALOG[sel] : null
-  const w = parseFloat(watts), h = parseFloat(hrs)
-  const ok = w > 0 && h > 0
-  // Weekly hours × ~4.345 weeks; daily hours × 30 days.
+  const w = parseFloat(watts), v = parseFloat(hrs)
+  const ok = w > 0 && v > 0
+  const h = v * (unit === 'min' ? 1 / 60 : 1)
+  // Weekly × ~4.345 weeks; daily × 30 days.
   const units = ok ? Math.round(w * h * (freq === 'week' ? 4.345 : 30) * (entry?.duty ?? 1) / 1000) : null
   const pkr = units != null && rate != null ? Math.round(units * rate) : null
-  const pick = (v: string) => {
-    setSel(v)
-    setAdded(false)
-    const e = CATALOG[v]
+  // The ✓ stays only while the added row is actually in the list — deleting
+  // it flips the button back to "شامل کریں".
+  const added = addedId != null && appliances.some((a) => a.id === addedId)
+  const pick = (v2: string) => {
+    setSel(v2)
+    setAddedId(null)
+    const e = CATALOG[v2]
     if (e) { setWatts(String(e.watts)); setHrs(String(e.defaultHours)) }
   }
   const addToList = () => {
     if (!ok || !meterRef) return
-    const perDay = h * (freq === 'week' ? 1 / 7 : 1)
     const a: Appliance = {
       id: applianceId(), refNumber: meterRef,
       en: entry ? sel : 'custom',
       name: entry ? (getLang() === 'en' ? sel : entry.ur) : sel,
       qty: 1, watts: w, wattSource: sel === '__custom' ? 'user' : 'typical',
-      hoursPerDay: Math.min(24, perDay), cycling: entry?.cycling ?? false, duty: entry?.duty,
-      usage: A.usageOf(h, 'h', freq === 'week'),
+      hoursPerDay: Math.min(24, h * (freq === 'week' ? 1 / 7 : 1)), cycling: entry?.cycling ?? false, duty: entry?.duty,
+      usage: A.usageOf(v, unit, freq === 'week'),
       addedAt: new Date().toISOString(),
     }
     update([a, ...appliances])
-    setAdded(true)
+    setAddedId(a.id)
   }
   return <details className="explain whatif-block">
     <summary>{S.whatIfTitle}</summary>
@@ -1407,6 +1418,11 @@ function WhatIfCard({ bills, activeKey, meterRef, appliances, update }: {
         <input dir="ltr" inputMode="decimal" value={watts} onChange={(e) => setWatts(e.currentTarget.value)} /></label>
       <label>{S.whatIfHours}
         <input dir="ltr" inputMode="decimal" value={hrs} onChange={(e) => setHrs(e.currentTarget.value)} /></label>
+      <label>{S.whatIfUnitH}/{S.whatIfUnitMin}
+        <span className="seg whatif-seg">
+          <button type="button" className={unit === 'h' ? 'is-on' : ''} onClick={() => setUnit('h')}>{S.whatIfUnitH}</button>
+          <button type="button" className={unit === 'min' ? 'is-on' : ''} onClick={() => setUnit('min')}>{S.whatIfUnitMin}</button>
+        </span></label>
       <label>{S.whatIfPer}
         <span className="seg whatif-seg">
           <button type="button" className={freq === 'day' ? 'is-on' : ''} onClick={() => setFreq('day')}>{S.whatIfPerDay}</button>
@@ -1461,6 +1477,22 @@ function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
   const rate = avgRate(saved)
   const estUnits = mine.reduce((s, a) => s + applianceKwh(a), 0)
   const estPkr = rate != null ? Math.round(estUnits * rate) : null
+  // Over target → a concrete plan: cut the biggest appliances' daily hours,
+  // largest first, until the deficit is covered (each line priced in Rs).
+  const plan: { name: string; hrs: number; rs: number }[] = []
+  if (budget != null && estPkr != null && estPkr > budget && rate != null) {
+    let need = estPkr - budget
+    for (const a of [...mine].filter((x) => x.watts != null && x.hoursPerDay > 0.5)
+      .sort((x, y) => applianceKwh(y) - applianceKwh(x))) {
+      if (need <= 0 || plan.length >= 3) break
+      const perHourRs = (a.watts! * a.qty * 30 * (a.duty ?? dutyOf(a.en)) / 1000) * rate
+      if (perHourRs < 1) continue
+      const hrs = Math.min(Math.max(1, Math.ceil(need / perHourRs)), Math.floor(a.hoursPerDay))
+      if (hrs < 1) continue
+      plan.push({ name: a.name, hrs, rs: Math.round(perHourRs * hrs) })
+      need -= perHourRs * hrs
+    }
+  }
   const setTarget = () => {
     const v = parseFloat(draft.replace(/,/g, ''))
     if (Number.isFinite(v) && v > 0) { saveBudget(saved.refNumber, v); setBudget(v); setDraft('') }
@@ -1480,6 +1512,10 @@ function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
           </p>}
           {estPkr != null && <div className="budget-bar"><div className={`budget-fill${estPkr > budget ? ' over' : ''}`}
             style={{ width: `${Math.min(100, Math.round((estPkr / budget) * 100))}%` }} /></div>}
+          {plan.length > 0 && <div className="budget-plan">
+            <strong>{S.budgetPlan}</strong>
+            {plan.map((p, i) => <p key={i} className="hint">• {S.budgetCut(p.name, p.hrs, p.rs)}</p>)}
+          </div>}
           <button type="button" className="mini-mic" onClick={() => { saveBudget(saved.refNumber, null); setBudget(null) }}>{S.budgetClear}</button>
         </>}
   </div>
@@ -1516,6 +1552,11 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   const totalRs = Math.round((rate != null && totalUnits > 0 ? totalUnits * rate : 0) + peakRs) || null
   const nextAmount = totalRs != null && active.bill.amount_due_pkr != null
     ? Math.max(0, Math.round(active.bill.amount_due_pkr - totalRs)) : null
+  // Where the faida actually comes from — the biggest contributors, named.
+  const contributors = priced
+    .filter((p) => p.rs > 0 && p.from?.name)
+    .sort((a, b) => b.rs - a.rs)
+    .slice(0, 3)
 
   return <section className="card">
     <h2>{TP.title}</h2>
@@ -1532,6 +1573,12 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
     {totalRs != null && <div className="faida-card">
       <strong>{TP.faida(totalRs)}</strong>
       {nextAmount != null && <span>{TP.nextBill(active.bill.amount_due_pkr!, nextAmount)}</span>}
+      {contributors.length > 0 && <ul className="faida-src">
+        {contributors.map((p, i) => <li key={i}>
+          {TP.faidaFrom(p.from!.name, Math.round(p.rs))}
+        </li>)}
+      </ul>}
+      <small>{TP.faidaHow}</small>
       <small>{TP.rateNote}</small>
     </div>}
     {top && !hero?.from && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
