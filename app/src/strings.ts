@@ -367,7 +367,8 @@ const TP_UR = {
   faida: (rs: number) => `💰 فائدہ: ~${rs.toLocaleString('en-PK')} روپے/مہینہ بچ سکتے ہیں`,
   nextBill: (from: number, to: number) => `اگلا بل ${from.toLocaleString('en-PK')} → تقریباً ${to.toLocaleString('en-PK')} روپے ہو سکتا ہے`,
   faidaFrom: (name: string, rs: number) => `${name} سے ~${rs.toLocaleString('en-PK')} روپے`,
-  faidaHow: 'یہ بچت نیچے دیے مشورے ماننے سے بنتی ہے — ہر مشورے کے ساتھ اس کا حصہ لکھا ہے',
+  faidaRest: (rs: number) => `اور باقی چھوٹی بچتوں سے ~${rs.toLocaleString('en-PK')} روپے`,
+  faidaHow: 'یہ رقم نیچے دیے سب مشوروں کو ملا کر بنتی ہے — ہر مشورے کے ساتھ اس کا حصہ لکھا ہے',
   rateNote: 'آپ کے بل کی اوسط فی یونٹ قیمت سے — تخمینی بچت ہے',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} یونٹ/مہینہ`,
   peakNote: (w: string, d: number | null) =>
@@ -387,7 +388,8 @@ const TP_EN: typeof TP_UR = {
   faida: (rs: number) => `💰 The benefit: ~Rs ${rs.toLocaleString('en-PK')}/mo you could save`,
   nextBill: (from: number, to: number) => `Next bill could drop ${from.toLocaleString('en-PK')} → ~${to.toLocaleString('en-PK')}`,
   faidaFrom: (name: string, rs: number) => `~Rs ${rs.toLocaleString('en-PK')} from ${name}`,
-  faidaHow: 'This saving comes from the tips below — each one shows its share',
+  faidaRest: (rs: number) => `plus ~Rs ${rs.toLocaleString('en-PK')} from the smaller tips`,
+  faidaHow: 'This total is all the tips below added together — each tip shows its own share',
   rateNote: 'Priced at your bill’s average per-unit rate — an estimate',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} units/mo`,
   peakNote: (w: string, d: number | null) =>

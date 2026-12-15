@@ -1214,6 +1214,7 @@ function RoomScanner({ onDone, onCancel }: {
   const roomNo = useRef(1)
   const [foundList, setFoundList] = useState<ParsedAppliance[]>([])
   const [camErr, setCamErr] = useState('')
+  const sightings = useRef<Map<string, number>>(new Map()) // frames each item was seen in
 
   const keyOf = (name: string) => canonicalEn(name) ?? name.trim().toLowerCase()
   const displayOf = (name: string) => {
@@ -1259,7 +1260,17 @@ function RoomScanner({ onDone, onCancel }: {
       const c = document.createElement('canvas')
       c.width = Math.round(v.videoWidth * scale)
       c.height = Math.round(v.videoHeight * scale)
-      c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height)
+      const ctx = c.getContext('2d')
+      if (!ctx) { res(null); return }
+      ctx.drawImage(v, 0, 0, c.width, c.height)
+      // Camera still warming up or lens covered → a dark frame the vision
+      // model would happily hallucinate on. Skip it cheaply.
+      try {
+        const px = ctx.getImageData(0, 0, c.width, c.height).data
+        let lum = 0
+        for (let i = 0; i < px.length; i += 64) lum += (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10
+        if (lum / (px.length / 64) < 18) { res(null); return }
+      } catch { /* getImageData blocked — just send the frame */ }
       c.toBlob((b) => res(b), 'image/jpeg', 0.7)
     })
     const tick = async () => {
@@ -1275,13 +1286,19 @@ function RoomScanner({ onDone, onCancel }: {
             for (const item of parsed.items) {
               const k = keyOf(item.name)
               if (!k) continue
+              // One stray frame can't invent an appliance — it must be seen
+              // in a second frame before it counts. (A genuinely visible item
+              // reappears; a hallucination doesn't.)
+              const seen = (sightings.current.get(k) ?? 0) + 1
+              sightings.current.set(k, seen)
+              if (seen < 2) continue
               const prev = foundMap.current.get(k)
               const qty = Math.max(prev?.quantity ?? 0, item.quantity || 1)
               foundMap.current.set(k, { ...item, quantity: qty })
               if (!prev) { fresh = true; speak(A.found(displayOf(item.name))) }
               else if (qty > (prev.quantity ?? 0)) { fresh = true; speak(A.foundMore(displayOf(item.name), qty)) }
             }
-            if (fresh || parsed.items.length) setFoundList(combined())
+            if (fresh) setFoundList(combined())
           }
         } catch { /* a missed frame is not fatal — keep scanning */ }
         inFlight.current = false
@@ -1297,6 +1314,7 @@ function RoomScanner({ onDone, onCancel }: {
       sealed.current.set(k, { ...v, quantity: (s?.quantity ?? 0) + Math.round(v.quantity || 1) })
     }
     foundMap.current.clear()
+    sightings.current.clear()
     frames.current = 0
     speak(A.roomDone(roomNo.current++))
     setFoundList(combined())
@@ -1557,6 +1575,8 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
     .filter((p) => p.rs > 0 && p.from?.name)
     .sort((a, b) => b.rs - a.rs)
     .slice(0, 3)
+  const contribRs = contributors.reduce((s, p) => s + p.rs, 0)
+  const restRs = totalRs != null ? Math.round(totalRs - contribRs) : 0
 
   return <section className="card">
     <h2>{TP.title}</h2>
@@ -1569,6 +1589,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
         ~{applianceKwh(hero.from)} {S.units}/{getLang() === 'en' ? 'mo' : 'مہینہ'}</span>}
       {hero.rs > 0 && <span className="tip-hero-rs" dir="ltr">
         ≈ Rs {Math.round(hero.rs).toLocaleString('en-PK')}/{getLang() === 'en' ? 'mo' : 'مہینہ'}</span>}
+      <small className="tip-hero-why" dir="auto">{hero.tip.text}</small>
     </div>}
     {totalRs != null && <div className="faida-card">
       <strong>{TP.faida(totalRs)}</strong>
@@ -1577,6 +1598,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
         {contributors.map((p, i) => <li key={i}>
           {TP.faidaFrom(p.from!.name, Math.round(p.rs))}
         </li>)}
+        {restRs > 5 && <li>{TP.faidaRest(restRs)}</li>}
       </ul>}
       <small>{TP.faidaHow}</small>
       <small>{TP.rateNote}</small>

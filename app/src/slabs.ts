@@ -185,7 +185,7 @@ export function billSoFar(saved: SavedBill, currentReading: number): SoFar | nul
   if (!lastReading || !day || currentReading <= lastReading) return null
   const days = Math.max(1, Math.round((Date.now() - +day) / 86400000))
   if (days > 62) return null // stale bill — projection meaningless
-  const consumed = currentReading - lastReading
+  const consumed = Math.round((currentReading - lastReading) * 10) / 10
   const perDay = consumed / days
   const projectedUnits = Math.round(perDay * 30)
   const u = billedUnits(saved)
