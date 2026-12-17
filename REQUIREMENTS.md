@@ -211,7 +211,7 @@ Adding a DISCO means adding its `reference/*.json` — no app-code change.
 | FR-8.2 | Catalog modernization — inverter AC (≈1/1.5/2-ton), DC fan (≈30 W), inverter fridge as separate entries; spoken "inverter AC"/"DC پنکھا" parses straight to the variant | ✅ Delivered |
 | FR-8.3 | Estimates displayed as **ranges** (~9–14 units/mo) — spread tracks the watts source (typical ±35%, web ±20%, sticker/user ±12%) | ✅ Delivered |
 | FR-8.4 | Optional weather adjustment — local temperature scales cooling appliances' estimates (defensible heuristic, still labeled estimate) | Planned — research |
-| FR-8.5 | Mid-month calibration — "اب تک کا بل" reading feeds back into appliance estimates | Planned — medium |
+| FR-8.5 | Mid-month calibration — the meter's own per-day pace shown against the appliance estimate; a >30% gap flags the list needs fixing | ✅ Delivered |
 | FR-8.6 | **Editable watts** on the appliance list — tap ✎, type the real rating, source flips to "آپ کی بتائی" and every estimate recalculates | ✅ Delivered |
 
 ### FR-9 Deeper savings intelligence
@@ -219,17 +219,17 @@ Adding a DISCO means adding its `reference/*.json` — no app-code change.
 | ID | Requirement | Status |
 |---|---|---|
 | FR-9.1 | **Slab-aware savings** — savings priced at the marginal slab rate (saved units peel off the top band first), not the average — ~40% more honest figure on mid/high bills | ✅ Delivered |
-| FR-9.2 | TOU full planner — scheduled run-times for flexible appliances with priced before/after | Planned — medium |
-| FR-9.3 | Monthly verdict — "this month vs last: what actually changed" (units driver attribution) | Planned — medium |
-| FR-9.4 | Household multi-bill comparison | Planned — low |
+| FR-9.2 | TOU planner — peak plan block lists every time-flexible appliance with its priced off-peak saving | ✅ Delivered |
+| FR-9.3 | Monthly verdict — "what actually changed" line under the trend: units-driven vs rate-driven attribution | ✅ Delivered |
+| FR-9.4 | Household multi-bill comparison — latest bill per meter side by side | ✅ Delivered |
 
 ### FR-10 Engagement & reach
 
 | ID | Requirement | Status |
 |---|---|---|
-| FR-10.1 | Proactive reminders — "meter reading bhejo" mid-month nudge; due-date alerts (base exists in `remind.ts`) | Planned — medium |
-| FR-10.2 | Shareable household report (WhatsApp share exists — extend to monthly summary card) | Planned — low |
-| FR-10.3 | Optional seasonal/weather context line in tips | Planned — low |
+| FR-10.1 | Proactive reminders — due-date alerts + mid-cycle "meter reading bhejo" nudge (native notifications) | ✅ Delivered |
+| FR-10.2 | Shareable household report — bill + appliance estimate + biggest eater in one card | ✅ Delivered |
+| FR-10.3 | Seasonal context line in tips (summer/winter/mild by month) | ✅ Delivered |
 
 ### FR-11 Platform
 
