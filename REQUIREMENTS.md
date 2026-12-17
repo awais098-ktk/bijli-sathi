@@ -197,7 +197,7 @@ Adding a DISCO means adding its `reference/*.json` — no app-code change.
 | Wattage is a labeled guess until proven | Every watts figure carries its source tag (معمول / آپ کی بتائی / اسٹیکر / ویب); "unknown" is a valid state |
 | Estimates are for ranking, not auditing | Tips/هدف work on which appliances eat most — a 20% watt error doesn't change the advice |
 | Unexplained units are shown, never hidden | Breakdown displays the gap between bill and estimate explicitly |
-| Modern-equipment variants are first-class | Inverter/DC variants must be selectable or askable — a 30 W DC fan must not be estimated at 75 W (Phase 2, FR-8.2) |
+| Modern-equipment variants are first-class | Inverter/DC variants are asked on add and spoken-name detected — a 30 W DC fan never estimates at 75 W ✅ |
 
 ---
 
@@ -205,38 +205,39 @@ Adding a DISCO means adding its `reference/*.json` — no app-code change.
 
 ### FR-8 Accuracy improvements (direct answer to evaluation feedback)
 
-| ID | Requirement | Priority |
+| ID | Requirement | Status |
 |---|---|---|
-| FR-8.1 | One distinguishing question on add — **"inverter AC یا عام؟"**, **"DC پنکھا یا عام؟"** — halves the estimate error with one tap | High |
-| FR-8.2 | Catalog modernization — inverter AC (≈900–1400 W), DC fan (≈30 W), inverter fridge as separate catalog entries | High |
-| FR-8.3 | Estimates displayed as **ranges** (e.g. ~105–140 units) instead of false-precise numbers | Medium |
-| FR-8.4 | Optional weather adjustment — local temperature scales cooling appliances' estimates (defensible heuristic, still labeled estimate) | Low / research |
-| FR-8.5 | Mid-month calibration — "اب تک کا بل" reading feeds back into appliance estimates | Medium |
+| FR-8.1 | One distinguishing question on add — **"انورٹر یا عام؟"** (AC/fridge), **"ڈی سی یا عام؟"** (fan) — one tap or spoken, swaps catalog watts before the estimate | ✅ Delivered |
+| FR-8.2 | Catalog modernization — inverter AC (≈1/1.5/2-ton), DC fan (≈30 W), inverter fridge as separate entries; spoken "inverter AC"/"DC پنکھا" parses straight to the variant | ✅ Delivered |
+| FR-8.3 | Estimates displayed as **ranges** (~9–14 units/mo) — spread tracks the watts source (typical ±35%, web ±20%, sticker/user ±12%) | ✅ Delivered |
+| FR-8.4 | Optional weather adjustment — local temperature scales cooling appliances' estimates (defensible heuristic, still labeled estimate) | Planned — research |
+| FR-8.5 | Mid-month calibration — "اب تک کا بل" reading feeds back into appliance estimates | Planned — medium |
+| FR-8.6 | **Editable watts** on the appliance list — tap ✎, type the real rating, source flips to "آپ کی بتائی" and every estimate recalculates | ✅ Delivered |
 
 ### FR-9 Deeper savings intelligence
 
-| ID | Requirement | Priority |
+| ID | Requirement | Status |
 |---|---|---|
-| FR-9.1 | **Slab-aware savings** — "cross back under the 400-unit band and every unit above it stops costing the top rate" — savings priced at marginal slab rate, not average | High |
-| FR-9.2 | TOU full planner — scheduled run-times for flexible appliances with priced before/after | Medium |
-| FR-9.3 | Monthly verdict — "this month vs last: what actually changed" (units driver attribution) | Medium |
-| FR-9.4 | Household multi-bill comparison | Low |
+| FR-9.1 | **Slab-aware savings** — savings priced at the marginal slab rate (saved units peel off the top band first), not the average — ~40% more honest figure on mid/high bills | ✅ Delivered |
+| FR-9.2 | TOU full planner — scheduled run-times for flexible appliances with priced before/after | Planned — medium |
+| FR-9.3 | Monthly verdict — "this month vs last: what actually changed" (units driver attribution) | Planned — medium |
+| FR-9.4 | Household multi-bill comparison | Planned — low |
 
 ### FR-10 Engagement & reach
 
-| ID | Requirement | Priority |
+| ID | Requirement | Status |
 |---|---|---|
-| FR-10.1 | Proactive reminders — "meter reading bhejo" mid-month nudge; due-date alerts (base exists in `remind.ts`) | Medium |
-| FR-10.2 | Shareable household report (WhatsApp share exists — extend to monthly summary card) | Low |
-| FR-10.3 | Optional seasonal/weather context line in tips | Low |
+| FR-10.1 | Proactive reminders — "meter reading bhejo" mid-month nudge; due-date alerts (base exists in `remind.ts`) | Planned — medium |
+| FR-10.2 | Shareable household report (WhatsApp share exists — extend to monthly summary card) | Planned — low |
+| FR-10.3 | Optional seasonal/weather context line in tips | Planned — low |
 
 ### FR-11 Platform
 
-| ID | Requirement | Priority |
+| ID | Requirement | Status |
 |---|---|---|
-| FR-11.1 | Release-signed APK + Play-Store-ready build | Medium |
-| FR-11.2 | More DISCOs verified end-to-end (LESCO/MEPCO portals) | Medium |
-| FR-11.3 | Offline speech fallback quality check on low-end devices | Low |
+| FR-11.1 | Release-signed APK + Play-Store-ready build | Planned — medium |
+| FR-11.2 | More DISCOs verified end-to-end (LESCO/MEPCO portals) | Planned — medium |
+| FR-11.3 | Offline speech fallback quality check on low-end devices | Planned — low |
 
 ---
 
@@ -258,6 +259,7 @@ Adding a DISCO means adding its `reference/*.json` — no app-code change.
 | Voice flows | Manual golden-path testing on live build (ref → captcha → bill → appliances → tips) |
 | Estimation | Duty-cycle math unit-checked; bill-vs-estimate gap surfaced to user |
 
-**Known limits:** catalog wattages are generation-typical (modernizing under
-FR-8.2); photo-extracted fields may be marked unreadable/missing rather than
+**Known limits:** remaining catalog wattages are generation-typical where no
+variant exists (the distinguishing question + editable watts bound the error);
+photo-extracted fields may be marked unreadable/missing rather than
 guessed; TOU advice appears only for genuinely TOU-billed meters.
