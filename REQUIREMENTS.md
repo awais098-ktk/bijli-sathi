@@ -61,6 +61,24 @@ intermittent — every viewed bill must work offline afterwards.
 - **All user-facing numbers are computed on-device** from the bill's own
   data — deterministic, never invented by a model.
 
+### 3.1 Bill types covered
+
+Pakistani bills vary by **tariff category** (NEPRA-set, per DISCO) and **billing
+setup** (slab, TOU, net metering). The app reads its coverage from the bill's
+own evidence — never guessed:
+
+| Bill type | Detect | Verify against notified rates | Advice |
+|---|---|---|---|
+| Residential slab (A-1a, <5 kW) — the common home bill | ✅ tariff + slab row | ✅ full slab ladder incl. protected/unprotected/lifeline | ✅ usage, budget, slab-aware tips |
+| Residential TOU (A-1-TOU, ≥5 kW) | ✅ peak/off-peak registers & rates on the bill | ⚠️ notified peak/off-peak rates shown; units never split (only the meter knows when a unit was drawn) | ✅ peak-shift tips priced at the bill's own peak−off-peak delta |
+| Net-metered (solar) | ✅ import/export peak & off-peak rows detected | — | — (export credit explain deferred) |
+| Commercial / industrial (A-2, B-1…B-4) | ✅ tariff family shown from reference catalogue | — | — |
+| Other DISCOs (non-IESCO) | ⚠️ bill fetches via PITC where the reference resolves | — | — (reference data is IESCO-only today) |
+
+**Scope honesty:** detection is evidence-based — a slab home is never shown
+peak-shift advice (it would be false), and a TOU bill never gets slab math.
+Adding a DISCO means adding its `reference/*.json` — no app-code change.
+
 ---
 
 ## 4. Functional Requirements — DELIVERED (Phase 1)
@@ -101,7 +119,7 @@ intermittent — every viewed bill must work offline afterwards.
 
 | ID | Requirement | Status |
 |---|---|---|
-| FR-4.1 | Voice listing ("do punkha ek fridge") → structured parse → review → per-item usage hours | ✅ |
+| FR-4.1 | Voice listing ("do punkha ek fridge") → structured parse → review → p0er-item usage hours | ✅ |
 | FR-4.2 | Live room scan — camera sweep detects appliances; **two-frame confirmation** required (single-frame hallucinations rejected); dark/covered frames skipped | ✅ |
 | FR-4.3 | Multi-room scanning ("next room" seals counts; final high-detail pass reconciles) | ✅ |
 | FR-4.4 | Sticker/nameplate photo → brand/model/watts (label, V×A calc, or web lookup) | ✅ |
