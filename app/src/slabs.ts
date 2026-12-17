@@ -178,13 +178,18 @@ export function lastBilledReading(saved: SavedBill): number | null {
   return readings.length ? Math.max(...readings) : null
 }
 
-export function billSoFar(saved: SavedBill, currentReading: number): SoFar | null {
+/** Why a so-far estimate can't be made — each needs its own message,
+ *  collapsing them showed "reading must be higher" for a stale bill. */
+export type SoFarFail = 'low' | 'nodate' | 'stale'
+
+export function billSoFar(saved: SavedBill, currentReading: number): SoFar | SoFarFail {
   const d = (saved.data ?? {}) as Record<string, unknown>
   const lastReading = lastBilledReading(saved)
+  if (!lastReading || currentReading <= lastReading) return 'low'
   const day = parseDay(String(d.reading_date ?? saved.bill.reading_date ?? ''))
-  if (!lastReading || !day || currentReading <= lastReading) return null
+  if (!day) return 'nodate'
   const days = Math.max(1, Math.round((Date.now() - +day) / 86400000))
-  if (days > 62) return null // stale bill — projection meaningless
+  if (days > 370) return 'stale' // older than a year — the average stops meaning much
   const consumed = Math.round((currentReading - lastReading) * 10) / 10
   const perDay = consumed / days
   const projectedUnits = Math.round(perDay * 30)

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, ttsAudio, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { CATALOG, canonicalEn, dutyOf, matchCatalog } from './catalog'
 import { explainBill } from './explain'
-import { avgRate, billSoFar, billTrend, lastBilledReading, slabLadder, trendChange, verifyEnergyCharge, type SoFar } from './slabs'
+import { avgRate, billSoFar, billTrend, lastBilledReading, slabLadder, trendChange, verifyEnergyCharge, type SoFar, type SoFarFail } from './slabs'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
@@ -667,14 +667,14 @@ function TrendSection({ saved, bills }: { saved: SavedBill; bills: SavedBill[] }
 /** "Ab tak ka bill" — current meter reading → straight-line month-end estimate. */
 function SoFarSection({ saved }: { saved: SavedBill }) {
   const [reading, setReading] = useState('')
-  const [result, setResult] = useState<SoFar | null | 'bad'>(null)
+  const [result, setResult] = useState<SoFar | SoFarFail | null>(null)
   const hasReading = Array.isArray((saved.data as Record<string, unknown> | null)?.meter_reading_rows)
     && ((saved.data as Record<string, unknown>).meter_reading_rows as unknown[]).length > 0
   if (!hasReading) return null
   const go = () => {
     const r = parseFloat(reading.replace(/,/g, ''))
-    if (!Number.isFinite(r)) { setResult('bad'); return }
-    setResult(billSoFar(saved, r) ?? 'bad')
+    if (!Number.isFinite(r)) { setResult('low'); return }
+    setResult(billSoFar(saved, r))
   }
   const lastReading = lastBilledReading(saved)
   return <details className="explain sofar-block">
@@ -687,8 +687,9 @@ function SoFarSection({ saved }: { saved: SavedBill }) {
         onKeyDown={(e) => { if (e.key === 'Enter') go() }} />
       <button type="button" className="mini-mic" onClick={go}>{S.sofarGo}</button>
     </div>
-    {result === 'bad' && <p className="warn">{S.sofarBad}</p>}
-    {result && result !== 'bad' && <div className="sofar-result">
+    {typeof result === 'string' && <p className="warn">
+      {result === 'low' ? S.sofarBad : result === 'nodate' ? S.sofarNoDate : S.sofarStale}</p>}
+    {result && typeof result !== 'string' && <div className="sofar-result">
       <p>{S.sofarResult(result.consumed, result.days, result.projectedUnits)}</p>
       {result.projectedPkr != null && <p className="hint">{S.sofarMoney(result.projectedPkr)}</p>}
     </div>}
