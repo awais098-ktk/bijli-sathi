@@ -82,6 +82,12 @@ const S_UR = {
   compareTitle: 'پچھلے مہینوں سے موازنہ',
   compareMore: (pct: number) => `${pct}% زیادہ`,
   compareLess: (pct: number) => `${pct}% کم`,
+  verdictUnitsUp: (pct: number) => `فیصلہ: یونٹس ${pct}% بڑھے — استعمال زیادہ ہوا (موسم یا نیا آلہ؟)`,
+  verdictRateUp: (pct: number) => `فیصلہ: رقم یونٹس سے زیادہ بڑھی — ریٹ یا ٹیکس کا اثر ~${pct}%`,
+  verdictDown: (pct: number) => `فیصلہ: یونٹس ${pct}% کم — بچت ہو رہی ہے ✓`,
+  verdictSame: 'فیصلہ: تقریباً ویسا ہی جیسا پچھلے مہینے',
+  metersTitle: 'اس ماہ کے میٹر',
+  metersLine: (name: string, amount: string) => `${name} — ${amount}`,
   sofarTitle: 'اب تک کا بل',
   sofarHint: 'میٹر پر لکھی موجودہ ریڈنگ درج کریں — مہینے کے آخر تک کا اندازہ لگے گا',
   sofarPlaceholder: 'موجودہ ریڈنگ (میٹر پر لکھی)',
@@ -93,6 +99,9 @@ const S_UR = {
   sofarNoDate: 'اس بل کی ریڈنگ کی تاریخ نہیں ملی — دن نہیں گنے جا سکتے',
   sofarStale: 'یہ بل ایک سال سے زیادہ پرانا ہے — تازہ بل لائیے پھر دیکھیے',
   sofarLast: (r: number) => `آخری بل والی ریڈنگ ${r.toLocaleString('en-PK')} تھی`,
+  sofarCalib: (meter: number, est: number) =>
+    `میٹر کی رفتار ~${meter} یونٹ/دن — آلات کا اندازہ ~${est} یونٹ/دن`,
+  sofarCalibHint: 'فرق زیادہ ہو تو گھنٹے یا آلات کی فہرست درست کریں — باقی یونٹ غیر فہرست آلات کے ہو سکتے ہیں',
   shareBill: 'بل شیئر کریں',
   shareCopied: 'خلاصہ کاپی ہو گیا — کہیں بھی لگا کر بھیجیں',
   budgetTitle: 'ماہانہ ہدف',
@@ -245,6 +254,12 @@ const S_EN: typeof S_UR = {
   compareTitle: 'Vs previous months',
   compareMore: (pct: number) => `${pct}% more`,
   compareLess: (pct: number) => `${pct}% less`,
+  verdictUnitsUp: (pct: number) => `Verdict: units up ${pct}% — usage grew (weather or a new appliance?)`,
+  verdictRateUp: (pct: number) => `Verdict: the amount outgrew units — rate/tax effect ~${pct}%`,
+  verdictDown: (pct: number) => `Verdict: units down ${pct}% — savings are working ✓`,
+  verdictSame: 'Verdict: about the same as last month',
+  metersTitle: 'This month’s meters',
+  metersLine: (name: string, amount: string) => `${name} — ${amount}`,
   sofarTitle: 'Bill so far',
   sofarHint: 'Enter the reading on your meter now — get an estimate for month end',
   sofarPlaceholder: 'Current reading (as on the meter)',
@@ -256,6 +271,9 @@ const S_EN: typeof S_UR = {
   sofarNoDate: 'This bill has no reading date — cannot count the days',
   sofarStale: 'This bill is over a year old — fetch the latest bill first',
   sofarLast: (r: number) => `last billed reading was ${r.toLocaleString('en-PK')}`,
+  sofarCalib: (meter: number, est: number) =>
+    `The meter's pace is ~${meter} units/day — the appliance estimate is ~${est} units/day`,
+  sofarCalibHint: 'A big gap means hours or the list need fixing — the rest may be unlisted appliances',
   shareBill: 'Share bill',
   shareCopied: 'Summary copied — paste it anywhere to send',
   budgetTitle: 'Monthly target',
@@ -382,6 +400,12 @@ const TP_UR = {
   noSavingEstimate: 'کتنا بچے گا یہ اندازہ نہیں لگا سکتے',
   noAppliances: 'پہلے "آلات" ٹیب سے آلات بتائیے — تب آپ کے حساب کے مشورے بنیں گے',
   noBill: 'پہلے اپنا بل لائیے — مشورے اسی نمبر کے آلات پر بنتے ہیں',
+  touPlanTitle: 'پیک پلان — کام کا وقت بدلیے، یونٹ وہی، قیمت کم',
+  touPlanRow: (name: string, rs: number) =>
+    `${name} آف پیک میں چلائیں → ~${rs.toLocaleString('en-PK')} روپے/مہینہ بچت`,
+  seasonSummer: '☀️ گرمیوں کا موسم — اے سی/کولر ہی بڑے یونٹس بناتے ہیں؛ درجہ حرارت 26 رکھیں',
+  seasonWinter: '❄️ سردیوں کا موسم — ہیٹر/گیزر سب سے بڑے خرچ ہیں؛ درمیانی تاپ رکھیں',
+  seasonMild: '🌤️ معتدل موسم — روشنی اور پنکھوں کی عادتیں ہی اصل فرق ڈالتی ہیں',
 }
 
 const TP_EN: typeof TP_UR = {
@@ -404,6 +428,12 @@ const TP_EN: typeof TP_UR = {
   noSavingEstimate: 'Can’t estimate the saving',
   noAppliances: 'Add appliances on the "Appliances" tab first — tips follow your list',
   noBill: 'Fetch your bill first — tips are per meter',
+  touPlanTitle: 'Peak plan — shift the timing, same units, lower price',
+  touPlanRow: (name: string, rs: number) =>
+    `Run ${name} off-peak → ~Rs ${rs.toLocaleString('en-PK')}/mo saved`,
+  seasonSummer: '☀️ Summer season — the AC/cooler makes most of the units; keep it at 26°',
+  seasonWinter: '❄️ Winter season — heaters and geysers are the big spend; keep them medium',
+  seasonMild: '🌤️ Mild season — light and fan habits make the real difference',
 }
 
 const A_UR = {

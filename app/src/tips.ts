@@ -65,7 +65,7 @@ export function peakInfoFor(data: Record<string, unknown> | undefined): PeakInfo
 
 /** Appliances whose run-TIME the user controls — shifting them out of peak
  *  doesn't cut units, it cuts the rate those units are billed at. */
-const PEAK_FLEX = /washing|washer|iron|istri|motor|pump|geyser|water heat|microwave|oven|kettle|charger|dispenser|toaster/i
+export const PEAK_FLEX = /washing|washer|iron|istri|motor|pump|geyser|water heat|microwave|oven|kettle|charger|dispenser|toaster/i
 
 /** Per-appliance advice. `f` = rough fraction of that appliance's monthly
  *  estimate the habit could save; null = honest "can't quantify". */

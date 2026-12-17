@@ -53,6 +53,19 @@ export async function scheduleDueReminders(bill: SavedBill): Promise<void> {
     const title = en ? 'Bijli Sathi' : 'بجلی ساتھی'
     const amt = amount.toLocaleString('en-PK')
     const notes = []
+    // Mid-cycle nudge (FR-10.1) — ~15 days after the meter was read, prompt a
+    // fresh reading so "اب تک کا بل" stays honest before month end.
+    const readAt = billDateOf(String((bill.data as Record<string, unknown> | null)?.reading_date ?? bill.bill.reading_date ?? ''))
+      ?? billDateOf(String((bill.data as Record<string, unknown> | null)?.issue_date ?? bill.bill.issue_date ?? ''))
+    const midCycle = readAt ? new Date(readAt.getTime() + 15 * 86400_000) : null
+    if (midCycle && midCycle.getTime() > now && midCycle.getTime() < due.getTime() - 86400_000) {
+      notes.push({
+        id: notifId(bill, 2), title,
+        body: en ? 'Mid-month check — send a meter reading to see your bill so far'
+          : 'مہینے کا وسط ہے — میٹر ریڈنگ درج کر کے اب تک کا بل دیکھیے',
+        schedule: { at: midCycle },
+      })
+    }
     if (dayBefore.getTime() > now) {
       notes.push({
         id: notifId(bill, 0), title,

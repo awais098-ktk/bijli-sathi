@@ -8,7 +8,7 @@ import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
 import { applianceId, billKey, deleteBill, ensureUid, loadActiveBillKey, loadAppliances, loadBills, loadBudget, loadDisco, loadLang, loadNicknames, loadTheme, loadVoice, saveActiveBillKey, saveAppliances, saveBill, saveBudget, saveDisco, saveLang, saveNickname, saveTheme, saveVoice, type Appliance, type SavedBill } from './storage'
 import { scheduleDueReminders } from './remind'
-import { applianceKwh, peakInfoFor, tipsFor, unitRate } from './tips'
+import { applianceKwh, peakInfoFor, tipsFor, unitRate, PEAK_FLEX } from './tips'
 import { localAnswer } from './qa'
 import { A, applyLang, C, DISCOS, discoName, EX, getLang, S, TABS, TP, U, type Lang } from './strings'
 
@@ -368,7 +368,7 @@ export function App() {
       onCancel={() => setStage({ name: 'home' })}/>}
 
     {tab === 'bill' && stage.name === 'bill' && <BillView saved={stage.saved} bills={bills} appliances={appliances}
-      onBack={() => setStage({ name: 'home' })}/>}
+      meterName={meterName} onBack={() => setStage({ name: 'home' })}/>}
 
     {tab === 'bill' && stage.name === 'error' && <section className="card center">
       <div className="err-icon" aria-hidden="true">!</div>
@@ -640,11 +640,22 @@ function SlabSection({ saved }: { saved: SavedBill }) {
   </details>
 }
 
-/** Month-over-month — saved bills for this meter as bars. */
+/** Month-over-month — saved bills for this meter as bars, with a one-line
+ *  verdict on WHAT drove the change: units or rates (FR-9.3). */
 function TrendSection({ saved, bills }: { saved: SavedBill; bills: SavedBill[] }) {
   const trend = billTrend(bills, saved.refNumber)
   if (trend.length < 2) return null
   const maxAmt = Math.max(...trend.map((p) => p.amount ?? 0), 1)
+  // Verdict — compare the latest point with the one before it.
+  const cur = trend[trend.length - 1], prev = trend[trend.length - 2]
+  const chU = trendChange(cur.units, prev.units)
+  const chA = trendChange(cur.amount, prev.amount)
+  const verdict = chA != null && chU != null && chA - chU > 0.05
+      ? S.verdictRateUp(Math.round((chA - chU) * 100))
+      : chU != null && chU > 0.05 ? S.verdictUnitsUp(Math.round(chU * 100))
+      : chU != null && chU < -0.05 ? S.verdictDown(Math.round(-chU * 100))
+      : chA != null && chA < -0.05 ? S.verdictDown(Math.round(-chA * 100))
+      : S.verdictSame
   return <details className="explain trend-block">
     <summary>{S.compareTitle}</summary>
     <div className="trend-bars">
@@ -661,11 +672,36 @@ function TrendSection({ saved, bills }: { saved: SavedBill; bills: SavedBill[] }
         </div>
       })}
     </div>
+    <p className="hint">{verdict}</p>
   </details>
 }
 
-/** "Ab tak ka bill" — current meter reading → straight-line month-end estimate. */
-function SoFarSection({ saved }: { saved: SavedBill }) {
+/** Household multi-meter view (FR-9.4) — the latest bill per meter, side by
+ *  side, so a two-meter home sees where the money went this month. */
+function MetersSection({ bills, saved, meterName }: {
+  bills: SavedBill[]; saved: SavedBill; meterName: (ref: string) => string
+}) {
+  const latest = new Map<string, SavedBill>()
+  for (const b of bills) {
+    const cur = latest.get(b.refNumber)
+    if (!cur || (b.bill.month ?? '') > (cur.bill.month ?? '')) latest.set(b.refNumber, b)
+  }
+  if (latest.size < 2) return null
+  const rows = [...latest.values()].sort((a, b) =>
+    (b.bill.amount_due_pkr ?? 0) - (a.bill.amount_due_pkr ?? 0))
+  return <details className="explain">
+    <summary>{S.metersTitle}</summary>
+    {rows.map((b) => <p key={b.refNumber} className={b.refNumber === saved.refNumber ? 'hint' : 'hint'}>
+      {S.metersLine(meterName(b.refNumber), moneyFmt(b.bill.amount_due_pkr))}
+      {b.refNumber === saved.refNumber ? ' ←' : ''}
+    </p>)}
+  </details>
+}
+
+/** "Ab tak ka bill" — current meter reading → straight-line month-end estimate,
+ *  calibrated against the appliance estimate (FR-8.5): the meter's own pace is
+ *  the ground truth the list has to explain. */
+function SoFarSection({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
   const [reading, setReading] = useState('')
   const [result, setResult] = useState<SoFar | SoFarFail | null>(null)
   const hasReading = Array.isArray((saved.data as Record<string, unknown> | null)?.meter_reading_rows)
@@ -692,19 +728,38 @@ function SoFarSection({ saved }: { saved: SavedBill }) {
     {result && typeof result !== 'string' && <div className="sofar-result">
       <p>{S.sofarResult(result.consumed, result.days, result.projectedUnits)}</p>
       {result.projectedPkr != null && <p className="hint">{S.sofarMoney(result.projectedPkr)}</p>}
+      {(() => {
+        const estKwh = mine.reduce((s, a) => s + applianceKwh(a), 0)
+        if (!mine.length || !estKwh) return null
+        const estPd = Math.round((estKwh / 30) * 10) / 10
+        const meterPd = Math.round(result.perDay * 10) / 10
+        const gap = Math.abs(meterPd - estPd) / Math.max(meterPd, estPd, 0.1)
+        return <>
+          <p className="hint">{S.sofarCalib(meterPd, estPd)}</p>
+          {gap > 0.3 && <p className="warn">{S.sofarCalibHint}</p>}
+        </>
+      })()}
     </div>}
   </details>
 }
 
-/** Share a one-line bill summary — navigator.share where present, else copy. */
-async function shareBill(saved: SavedBill, meterName: string | null, onCopied: () => void) {
+/** Share a household monthly summary (FR-10.2) — bill + where the units sit
+ *  + the biggest eater, so the family sees the whole picture, not just a
+ *  number. navigator.share where present, else copy. */
+async function shareBill(saved: SavedBill, meterName: string | null, mine: Appliance[], onCopied: () => void) {
+  const en = getLang() === 'en'
+  const top = mine.filter((a) => a.watts != null)
+    .sort((x, y) => applianceKwh(y) - applianceKwh(x))[0]
+  const est = Math.round(mine.reduce((s, a) => s + applianceKwh(a), 0))
   const lines = [
-    `${discoName(saved.disco)} ${getLang() === 'en' ? 'bill' : 'بل'} — ${saved.bill.month ?? ''}`,
-    meterName ? `${getLang() === 'en' ? 'Name' : 'نام'}: ${meterName}` : null,
+    `${discoName(saved.disco)} ${en ? 'bill' : 'بل'} — ${saved.bill.month ?? ''}`,
+    meterName ? `${en ? 'Name' : 'نام'}: ${meterName}` : null,
     `Ref: ${saved.refNumber}`,
-    `${getLang() === 'en' ? 'Amount' : 'رقم'}: ${moneyFmt(saved.bill.amount_due_pkr)}`,
-    `${getLang() === 'en' ? 'Units' : 'یونٹس'}: ${saved.bill.units_kwh ?? '—'}`,
-    `${getLang() === 'en' ? 'Due' : 'آخری تاریخ'}: ${saved.bill.due_date ?? '—'}`,
+    `${en ? 'Amount' : 'رقم'}: ${moneyFmt(saved.bill.amount_due_pkr)}`,
+    `${en ? 'Units' : 'یونٹس'}: ${saved.bill.units_kwh ?? '—'}`,
+    `${en ? 'Due' : 'آخری تاریخ'}: ${saved.bill.due_date ?? '—'}`,
+    est > 0 ? `${en ? 'Appliances est' : 'آلات کا اندازہ'}: ~${est} ${en ? 'units/mo' : 'یونٹ/مہینہ'}` : null,
+    top ? `${en ? 'Biggest eater' : 'سب سے بڑا خرچ'}: ${top.name} (~${applianceKwh(top)} ${en ? 'units/mo' : 'یونٹ/مہینہ'})` : null,
     `— Bijli Sathi`,
   ].filter(Boolean).join('\n')
   try {
@@ -714,8 +769,9 @@ async function shareBill(saved: SavedBill, meterName: string | null, onCopied: (
   onCopied()
 }
 
-function BillView({ saved, bills, appliances, onBack }: {
-  saved: SavedBill; bills: SavedBill[]; appliances: Appliance[]; onBack: () => void
+function BillView({ saved, bills, appliances, meterName, onBack }: {
+  saved: SavedBill; bills: SavedBill[]; appliances: Appliance[]
+  meterName: (ref: string) => string; onBack: () => void
 }) {
   const { bill } = saved
   const name = String(saved.data?.customer_name ?? '')
@@ -820,7 +876,8 @@ function BillView({ saved, bills, appliances, onBack }: {
 
     <SlabSection saved={saved} />
     <TrendSection saved={saved} bills={bills} />
-    <SoFarSection saved={saved} />
+    <SoFarSection saved={saved} mine={appliances.filter((a) => a.refNumber === saved.refNumber)} />
+    <MetersSection bills={bills} saved={saved} meterName={meterName} />
 
     <div className="ask">
       <p className="hint">{S.askHint}</p>
@@ -850,7 +907,7 @@ function BillView({ saved, bills, appliances, onBack }: {
     <p className="hint">{S.savedOffline}</p>
     {shared && <p className="hint">{S.shareCopied}</p>}
     <div className="actions">
-      <button type="button" className="primary" onClick={() => { setShared(false); void shareBill(saved, name || null, () => setShared(true)) }}>{S.shareBill}</button>
+      <button type="button" className="primary" onClick={() => { setShared(false); void shareBill(saved, name || null, appliances.filter((a) => a.refNumber === saved.refNumber), () => setShared(true)) }}>{S.shareBill}</button>
       <button type="button" className="ghost" onClick={onBack}>{S.back}</button>
     </div>
   </section>
@@ -1683,9 +1740,14 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   const contribRs = contributors.reduce((s, p) => s + p.rs, 0)
   const restRs = totalRs != null ? Math.round(totalRs - contribRs) : 0
 
+  // Seasonal context (FR-10.3) — the month decides which habits matter most.
+  const m = new Date().getMonth() + 1
+  const season = m >= 6 && m <= 8 ? TP.seasonSummer : (m === 12 || m <= 2) ? TP.seasonWinter : TP.seasonMild
+
   return <section className="card">
     <h2>{TP.title}</h2>
     <p className="hint">{TP.forMeter(meterName(active.refNumber))}</p>
+    <p className="hint">{season}</p>
     <BudgetCard saved={active} mine={mine} />
     {hero && <div className="tip-hero">
       <span className="tip-hero-lb">🏆 {S.topTip}</span>
@@ -1710,6 +1772,18 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
     </div>}
     {top && !hero?.from && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
     {peak && <p className="hint">{TP.peakNote(getLang() === 'en' ? peak.en : peak.ur, peak.delta)}</p>}
+    {peak?.delta != null && (() => {
+      // TOU planner (FR-9.2) — every time-flexible appliance with its priced
+      // off-peak saving, so the user can plan the whole week at a glance.
+      const flex = mine.filter((a) => a.watts != null && PEAK_FLEX.test(a.en))
+      if (!flex.length) return null
+      return <div className="budget-plan">
+        <strong>{TP.touPlanTitle}</strong>
+        {flex.map((a) => <p key={a.id} className="hint">
+          • {TP.touPlanRow(a.name, Math.max(1, Math.round(applianceKwh(a) * peak.delta!)))}
+        </p>)}
+      </div>
+    })()}
     <p className="tip-how">{S.tipHow}</p>
     <div className="tip-list">
       {priced.map(({ tip, from, rs }, i) => <div key={tip.id} className="tip-row">
