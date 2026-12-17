@@ -19,14 +19,25 @@ export interface CatalogEntry {
 
 export const CATALOG: Record<string, CatalogEntry> = {
   'ceiling fan':      { ur: 'پنکھا',            watts: 75,   cycling: false, defaultHours: 10, aliases: ['fan', 'pankha', 'پنکھا', 'ceeling fan'] },
+  // Modern DC-motor fans draw a third of a regular fan — a real variant, not
+  // a rounding difference, so it gets its own entry.
+  'dc fan':           { ur: 'پنکھا (ڈی سی)',     watts: 30,   cycling: false, defaultHours: 10, aliases: ['dc ceiling fan', 'dc pankha', 'ڈی سی پنکھا', 'dc fan'] },
+  'inverter fridge':  { ur: 'فریج (انورٹر)',     watts: 100,  cycling: true,  defaultHours: 10, duty: 0.3, aliases: ['inverter refrigerator', 'انورٹر فریج'] },
   'pedestal fan':     { ur: 'اسٹینڈ پنکھا',      watts: 60,   cycling: false, defaultHours: 10, aliases: ['stand fan', 'bracket fan', 'table fan'] },
   'exhaust fan':      { ur: 'ایگزاسٹ فین',       watts: 25,   cycling: false, defaultHours: 6,  aliases: ['exhaust'] },
   'fridge':           { ur: 'فریج',             watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['refrigerator', 'frij', 'فریج', 'deep fridge'] },
   'freezer':          { ur: 'فریزر',            watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['deep freezer'] },
   'ac':               { ur: 'اے سی',            watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['air conditioner', 'ac', 'a.c', 'ایسی', 'split'] },
-  'ac 1 ton':         { ur: 'اے سی (ایک ٹن)',    watts: 1200, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1 ton ac', 'ek ton ac', 'ac 1 ton', 'inverter ac 1 ton'] },
-  'ac 1.5 ton':       { ur: 'اے سی (ڈیڑھ ٹن)',   watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1.5 ton ac', 'dedh ton ac', 'ac 1.5 ton', 'ac 1.5-ton', 'inverter ac', 'inverter ac 1.5 ton', 'sawa ton ac'] },
-  'ac 2 ton':         { ur: 'اے سی (دو ٹن)',     watts: 2400, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['2 ton ac', 'do ton ac', 'ac 2 ton', 'inverter ac 2 ton'] },
+  'ac 1 ton':         { ur: 'اے سی (ایک ٹن)',    watts: 1200, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1 ton ac', 'ek ton ac', 'ac 1 ton'] },
+  'ac 1.5 ton':       { ur: 'اے سی (ڈیڑھ ٹن)',   watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1.5 ton ac', 'dedh ton ac', 'ac 1.5 ton', 'ac 1.5-ton', 'sawa ton ac'] },
+  'ac 2 ton':         { ur: 'اے سی (دو ٹن)',     watts: 2400, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['2 ton ac', 'do ton ac', 'ac 2 ton'] },
+  // Inverter ACs modulate instead of cycling fully on/off — lower rated
+  // draw AND a lower duty factor. These exist so "انورٹر اے سی" never gets
+  // priced like a 2005 compressor.
+  'inverter ac':         { ur: 'اے سی (انورٹر)',      watts: 1400, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac', 'inverter air conditioner', 'انورٹر اے سی'] },
+  'inverter ac 1 ton':   { ur: 'اے سی انورٹر (ایک ٹن)', watts: 1000, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 1 ton', '1 ton inverter ac'] },
+  'inverter ac 1.5 ton': { ur: 'اے سی انورٹر (ڈیڑھ ٹن)', watts: 1400, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 1.5 ton', '1.5 ton inverter ac', 'dedh ton inverter ac'] },
+  'inverter ac 2 ton':   { ur: 'اے سی انورٹر (دو ٹن)',  watts: 1900, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 2 ton', '2 ton inverter ac'] },
   'air cooler':       { ur: 'ایئر کولر',         watts: 180,  cycling: false, defaultHours: 10, aliases: ['cooler', 'room cooler', 'desert cooler'] },
   'led bulb':         { ur: 'ایل ای ڈی بلب',     watts: 9,    cycling: false, defaultHours: 6,  aliases: ['led', 'led light', 'led lamp'] },
   'energy saver':     { ur: 'اینرجی سیور',       watts: 20,   cycling: false, defaultHours: 6,  aliases: ['saver', 'cfl', 'energy saver bulb'] },

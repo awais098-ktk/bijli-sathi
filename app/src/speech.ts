@@ -103,13 +103,44 @@ function recorderListen(onPartial: (text: string) => void, hint: string, autoSto
     try {
       recorder = new MediaRecorder(stream)
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
-      // The window counts from when recording ACTUALLY starts — getUserMedia
-      // and the permission dialog can eat seconds before that, which was
-      // cutting the last spoken digits on slow first-time grants.
+
+      // Live level metering — two fixes at once:
+      //  1) an all-silent clip is NEVER sent to Whisper (silence made it
+      //     hallucinate transcripts → phantom appliances/ref digits), and
+      //  2) the clip ends ~2.5s after the speaker finishes instead of a
+      //     fixed timer slicing mid-sentence on a long list.
+      let audioCtx: AudioContext | undefined
+      let meterTimer: ReturnType<typeof setInterval> | undefined
+      let spoke = false
+      let lastSpeech = 0
+      try {
+        audioCtx = new AudioContext()
+        const an = audioCtx.createAnalyser()
+        an.fftSize = 512
+        audioCtx.createMediaStreamSource(stream).connect(an)
+        const buf = new Uint8Array(an.fftSize)
+        const startedAt = Date.now()
+        meterTimer = setInterval(() => {
+          an.getByteTimeDomainData(buf)
+          let sum = 0
+          for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v }
+          const rms = Math.sqrt(sum / buf.length)
+          const now = Date.now()
+          if (rms > 0.018) { spoke = true; lastSpeech = now }
+          const doneSpeaking = spoke && now - lastSpeech > 2500
+          const neverSpoke = !spoke && now - startedAt > 6000
+          if (doneSpeaking || neverSpoke) { try { recorder?.stop() } catch { /* already off */ } }
+        }, 120)
+      } catch { /* no analyser — fixed timer still applies */ }
+
+      // Hard ceiling only — the silence detector above normally ends it.
       recorder.onstart = () => {
         setTimeout(() => { try { recorder?.stop() } catch { /* already off */ } }, autoStopMs)
       }
       recorder.onstop = () => {
+        if (meterTimer) clearInterval(meterTimer)
+        void audioCtx?.close().catch(() => {})
+        if (!spoke) { finish({ text: '', error: 'heard-nothing' }); return }
         const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' })
         onPartial('…')
         void transcribeAudio(blob, hint, lang).then((text) =>

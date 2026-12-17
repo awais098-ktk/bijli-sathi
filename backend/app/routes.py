@@ -455,7 +455,7 @@ APPLIANCE_PARSE_SCHEMA = {
 APPLIANCE_INSTRUCTIONS = """You hear a transcript of an ordinary Pakistani electricity customer telling the app which electric appliances they have at home, in Urdu, roman Urdu or English.
 
 Extract each appliance they mention:
-- name: short canonical English name. Keep size words that change the appliance: "dedh ton" / "sawa ton" → 'AC 1.5 ton', "do ton" → 'AC 2 ton'. Roman-Urdu appliance words map the same way: "pankha" → 'ceiling fan', "frij" → 'fridge', "motor" → 'water motor'.
+- name: short canonical English name. Keep size words that change the appliance: "dedh ton" / "sawa ton" → 'AC 1.5 ton', "do ton" → 'AC 2 ton'. Keep variant words too — "inverter AC" → 'inverter AC', "DC pankha" → 'DC fan', "inverter frij" → 'inverter fridge' (they draw very different watts). Roman-Urdu appliance words map the same way: "pankha" → 'ceiling fan', "frij" → 'fridge', "motor" → 'water motor'.
 - quantity: how many they have; Urdu and roman-Urdu number words count too ("do" = 2, "teen" = 3, "paanch" = 5, "das" = 10). Default 1. "Dedh/sawa" before a size word is the SIZE (1.5 ton), never the count.
 - watts and hours_per_day: only when the user actually stated them, else null.
 

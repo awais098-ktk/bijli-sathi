@@ -593,6 +593,13 @@ body {
 .budget-plan { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .budget-plan strong { font-size: 13px; }
 .budget-plan .hint { margin-top: 4px; }
+.wedit { display: inline-flex; align-items: center; gap: 4px; }
+.wedit input { width: 64px; padding: 3px 6px; border: 1.5px solid var(--accent); border-radius: 8px; font-size: 13px; }
+.wedit-btn { padding: 0 4px; border: 0; background: none; font-size: 13px; opacity: .55; cursor: pointer; }
+.wedit-btn:active { opacity: 1; }
+.variant-pick { margin: 6px 0 4px; }
+.variant-pick .seg { margin-top: 4px; }
+.variant-pick .seg button { flex: 1; padding: 10px 6px; font-size: 13px; }
 
 /* Usage entry — minutes/hours × per-day/per-week (iron weekly, rod 20 min) */
 .usage-pick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }

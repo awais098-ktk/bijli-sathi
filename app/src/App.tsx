@@ -891,6 +891,27 @@ function toAppliance(item: ParsedAppliance, refNumber: string): Appliance {
   }
 }
 
+/** Appliances whose watts genuinely depend on a variant — an inverter AC is
+ *  NOT a 1800W compressor, a DC fan is NOT 75W. Ask once instead of guessing.
+ *  Null when the name already carries the variant or has no variants. */
+function variantKind(a: { en: string }): 'ac' | 'fan' | 'fridge' | null {
+  if (/inverter|dc\b/i.test(a.en)) return null
+  const c = canonicalEn(a.en) ?? ''
+  if (c.startsWith('ac')) return 'ac'
+  if (c === 'ceiling fan' || c === 'pedestal fan') return 'fan'
+  if (c === 'fridge' || c === 'freezer') return 'fridge'
+  return null
+}
+
+/** Catalog key for the chosen variant of this appliance. */
+function variantCatalogKey(a: { en: string }, kind: 'dc' | 'inverter'): string | null {
+  const c = canonicalEn(a.en) ?? ''
+  if (kind === 'dc') return c === 'ceiling fan' || c === 'pedestal fan' ? 'dc fan' : null
+  if (c === 'fridge' || c === 'freezer') return 'inverter fridge'
+  if (c.startsWith('ac')) return c === 'ac' ? 'inverter ac' : `inverter ${c}`
+  return null
+}
+
 function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, meterName, onPickBill }: {
   appliances: Appliance[]; setAppliances: (l: Appliance[]) => void
   bills: SavedBill[]; activeBillKey: string | null
@@ -908,6 +929,9 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
   // "20 mins / per week" — usage isn't always daily hours (iron, geyser rod).
   const [hUnit, setHunit] = useState<'h' | 'min'>('h')
   const [hFreq, setHfreq] = useState<'day' | 'week'>('day')
+  const [vChoice, setVChoice] = useState<'dc' | 'inverter' | 'normal' | 'unknown' | null>(null)
+  const [wEdit, setWEdit] = useState<string | null>(null)
+  const [wVal, setWVal] = useState('')
   const [note, setNote] = useState('')
   const session = useRef<SpeechSession | null>(null)
 
@@ -925,7 +949,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     // very items out of silence (the phantom 2-fan-1-fridge bug).
     const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
       'The speaker lists home electric appliances in Urdu, roman Urdu or English.',
-      10_000)
+      25_000)
     session.current = s
     setHearing(true)
     setErr('')
@@ -999,8 +1023,19 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     // Pre-fill the catalog/typical hours — the user confirms with one tap
     // instead of typing; their own number still wins if they change it.
     setHval(String(built[0]?.hoursPerDay ?? ''))
+    setVChoice(null)
     setAstage('hours')
   }, [items, meterRef])
+
+  // Tap ✎ next to a row's watts → type the real rating → source becomes
+  // "آپ کی بتائی" and every estimate using it recalculates.
+  const saveWatts = useCallback((a: Appliance) => {
+    const v = parseFloat(wVal)
+    if (Number.isFinite(v) && v > 0 && v < 20000) {
+      update(appliances.map((x) => x.id === a.id ? { ...x, watts: v, wattSource: 'user' } : x))
+    }
+    setWEdit(null)
+  }, [wVal, appliances, update])
 
   const advanceHours = useCallback((hours: number, usage?: string) => {
     const next = pending.map((p, i) => i === hidx
@@ -1020,29 +1055,51 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
       setPending(next)
       setHidx(hidx + 1)
       setHval(String(next[hidx + 1]?.hoursPerDay ?? ''))
+      setVChoice(null)
     }
   }, [hidx, pending, appliances, update, meterRef])
+
+  // The one-tap variant question — "انورٹر یا عام؟" swaps the item's watts
+  // for the variant's catalog figures before the estimate is computed.
+  const applyVariant = useCallback((kind: 'dc' | 'inverter' | 'normal' | 'unknown') => {
+    setVChoice(kind)
+    if (kind === 'normal' || kind === 'unknown' || !pending[hidx]) return
+    const key = variantCatalogKey(pending[hidx], kind)
+    const e = key ? CATALOG[key] : null
+    if (!e) return
+    setPending(pending.map((p, i) => i === hidx
+      ? { ...p, watts: e.watts, duty: e.duty, cycling: e.cycling, name: e.ur, en: key!, wattSource: 'typical' }
+      : p))
+  }, [hidx, pending])
 
   const hoursMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) return
     const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
       'The speaker says how long an appliance runs — hours, minutes, or times per week.',
-      6_000)
+      10_000)
     session.current = s
     setHearing(true)
     void s.done.then((out) => {
       setHearing(false)
+      const t = out.text.toLowerCase()
+      // Variant words spoken here ("inverter", "ڈی سی") answer the kind
+      // question too — often together with the hours.
+      const item = pending[hidx]
+      if (item && variantKind(item)) {
+        if (/inverter|anverter|انورٹر/.test(t) && variantKind(item) !== 'fan') applyVariant('inverter')
+        if (/\bdc\b|ڈی سی/.test(t)) applyVariant('dc')
+        if (/normal|aam|عام/.test(t)) applyVariant('normal')
+      }
       const n = smallNumberOf(out.text)
       if (n != null) {
-        const t = out.text.toLowerCase()
         const mins = /min|منٹ/.test(t)
         const weekly = /haft|ہفت|week|بار/.test(t)
         const hours = n * (mins ? 1 / 60 : 1) * (weekly ? 1 / 7 : 1)
         advanceHours(hours, A.usageOf(n, mins ? 'min' : 'h', weekly))
       } else if (out.error) setErr(S.micErrors[out.error])
     })
-  }, [hearing, advanceHours])
+  }, [hearing, advanceHours, pending, hidx, applyVariant])
 
   const cur = pending[hidx]
 
@@ -1095,15 +1152,26 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         {mine.map((a) => <div key={a.id} className="appliance-row">
           <div className="appliance-main">
             <strong>{a.qty} × {a.name}</strong>
-            <small>{a.watts != null
-              ? (a.wattSource === 'user' ? A.userW(a.watts)
-                : a.wattSource === 'label' ? A.srcSticker(a.watts)
-                : a.wattSource === 'calc' ? A.srcCalc(a.watts)
-                : a.wattSource === 'web'
-                  ? <a className="watt-src" target="_blank" rel="noreferrer"
-                      href={wattLink(a)}>{A.srcWeb(a.watts, a.wattRef ?? '')}</a>
-                : A.typicalW(a.watts))
-              : A.unknownW} · {a.usage ?? A.hours(a.hoursPerDay)}</small>
+            {wEdit === a.id
+              ? <span className="wedit">
+                  <input dir="ltr" inputMode="decimal" autoFocus value={wVal}
+                    onChange={(e) => setWVal(e.currentTarget.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveWatts(a); if (e.key === 'Escape') setWEdit(null) }}
+                    onBlur={() => saveWatts(a)} />
+                  <span>W</span>
+                </span>
+              : <small>{a.watts != null
+                  ? (a.wattSource === 'user' ? A.userW(a.watts)
+                    : a.wattSource === 'label' ? A.srcSticker(a.watts)
+                    : a.wattSource === 'calc' ? A.srcCalc(a.watts)
+                    : a.wattSource === 'web'
+                      ? <a className="watt-src" target="_blank" rel="noreferrer"
+                          href={wattLink(a)}>{A.srcWeb(a.watts, a.wattRef ?? '')}</a>
+                    : A.typicalW(a.watts))
+                  : A.unknownW}
+                  <button type="button" className="wedit-btn" aria-label={A.editWatts}
+                    onClick={() => { setWEdit(a.id); setWVal(String(a.watts ?? '')) }}>✎</button>
+                  {' · '}{a.usage ?? A.hours(a.hoursPerDay)}</small>}
           </div>
           <div className="appliance-est">{a.watts != null ? A.estUnits(estUnits(a)) : '—'}</div>
           <div className="appliance-ctl">
@@ -1162,6 +1230,21 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     {astage === 'hours' && cur && <section className="card center">
       <h2>{A.hoursQ(cur.name)}</h2>
       <p className="hint">{A.hoursHint} · {hidx + 1}/{pending.length}</p>
+      {variantKind(cur) && <div className="variant-pick">
+        <p className="hint">{A.variantQ}</p>
+        <div className="seg">
+          {variantKind(cur) === 'fan'
+            ? <button type="button" className={vChoice === 'dc' ? 'is-on' : ''}
+                onClick={() => applyVariant('dc')}>{A.variantDc}</button>
+            : <button type="button" className={vChoice === 'inverter' ? 'is-on' : ''}
+                onClick={() => applyVariant('inverter')}>{A.variantInv}</button>}
+          <button type="button" className={vChoice === 'normal' ? 'is-on' : ''}
+            onClick={() => applyVariant('normal')}>{A.variantNormal}</button>
+          <button type="button" className={vChoice === 'unknown' ? 'is-on' : ''}
+            onClick={() => applyVariant('unknown')}>{A.variantUnknown}</button>
+        </div>
+        {cur.watts != null && <p className="hint" dir="ltr">{cur.watts}W</p>}
+      </div>}
       <p className="hint">{A.hoursPrefilled}</p>
       <div className="usage-pick">
         <div className="seg">
