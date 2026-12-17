@@ -374,6 +374,7 @@ const TP_UR = {
   faidaRest: (rs: number) => `اور باقی چھوٹی بچتوں سے ~${rs.toLocaleString('en-PK')} روپے`,
   faidaHow: 'یہ رقم نیچے دیے سب مشوروں کو ملا کر بنتی ہے — ہر مشورے کے ساتھ اس کا حصہ لکھا ہے',
   rateNote: 'آپ کے بل کی اوسط فی یونٹ قیمت سے — تخمینی بچت ہے',
+  marginNote: 'بچت آپ کی سب سے مہنگی سلیب کی قیمت سے — جو یونٹ بچتا ہے وہی سب سے مہنگا ہوتا ہے',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} یونٹ/مہینہ`,
   peakNote: (w: string, d: number | null) =>
     `⏰ پیک وقت آج کل: ${w} — اس وقت ہر یونٹ ${d != null ? `~${d} روپے` : 'زیادہ'} مہنگی ہوتی ہے`,
@@ -395,6 +396,7 @@ const TP_EN: typeof TP_UR = {
   faidaRest: (rs: number) => `plus ~Rs ${rs.toLocaleString('en-PK')} from the smaller tips`,
   faidaHow: 'This total is all the tips below added together — each tip shows its own share',
   rateNote: 'Priced at your bill’s average per-unit rate — an estimate',
+  marginNote: 'Priced at your top slab’s rate — the unit you save is the most expensive one',
   usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} units/mo`,
   peakNote: (w: string, d: number | null) =>
     `⏰ Peak time these days: ${w} — every unit then costs ${d != null ? `~Rs ${d}` : 'extra'} more`,
@@ -458,6 +460,7 @@ const A_UR = {
   unknownW: 'وات نہیں معلوم — یونٹس کا اندازہ نہیں لگے گا',
   hours: (h: number) => h >= 1 ? `${h} گھنٹے/دن` : `${Math.round(h * 60)} منٹ/دن`,
   estUnits: (n: number) => `~${n} یونٹ/مہینہ`,
+  estRange: (lo: number, hi: number) => `~${lo}–${hi} یونٹ/مہینہ`,
   remove: 'ہٹائیے',
   saved: 'محفوظ ہو گئے — اب یونٹس دیکھیے',
   count: (n: number) => `${n} آلات`,
@@ -520,6 +523,7 @@ const A_EN: typeof A_UR = {
   unknownW: 'Watts unknown — no units estimate',
   hours: (h: number) => h >= 1 ? `${h} hrs/day` : `${Math.round(h * 60)} mins/day`,
   estUnits: (n: number) => `~${n} units/mo`,
+  estRange: (lo: number, hi: number) => `~${lo}–${hi} units/mo`,
   remove: 'Remove',
   saved: 'Saved — see the units now',
   count: (n: number) => `${n} appliances`,

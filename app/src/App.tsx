@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { appliancePhoto, applianceSpec, askVoice, health, isCaptcha, lookupBill, parseVoice, ttsAudio, uploadBillPhoto, type ApiError, type BillPayload, type ParsedAppliance } from './api'
 import { CATALOG, canonicalEn, dutyOf, matchCatalog } from './catalog'
 import { explainBill } from './explain'
-import { avgRate, billSoFar, billTrend, lastBilledReading, slabLadder, trendChange, verifyEnergyCharge, type SoFar, type SoFarFail } from './slabs'
+import { avgRate, billSoFar, billTrend, lastBilledReading, marginalSaving, slabLadder, trendChange, verifyEnergyCharge, type SoFar, type SoFarFail } from './slabs'
 import { captchaCharsOf, digitsOf, formatRef, intentOf, ruCodeOf, smallNumberOf } from './refparse'
 import { speak } from './speak'
 import { listen, speechSupported, type SpeechSession } from './speech'
@@ -1174,7 +1174,9 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
                     onClick={() => { setWEdit(a.id); setWVal(String(a.watts ?? '')) }}>✎</button>
                   {' · '}{a.usage ?? A.hours(a.hoursPerDay)}</small>}
           </div>
-          <div className="appliance-est">{a.watts != null ? A.estUnits(estUnits(a)) : '—'}</div>
+          <div className="appliance-est">{a.watts != null
+            ? (() => { const r = estRange(a); return r.lo === r.hi ? A.estUnits(r.lo) : A.estRange(r.lo, r.hi) })()
+            : '—'}</div>
           <div className="appliance-ctl">
             <button type="button" onClick={() => update(appliances.map((x) => x.id === a.id
               ? { ...x, hoursPerDay: Math.min(24, +(x.hoursPerDay + (x.hoursPerDay < 1 ? 0.25 : 1)).toFixed(2)), usage: undefined } : x))}>+h</button>
@@ -1546,6 +1548,17 @@ function estUnits(a: Appliance): number {
   return Math.round((a.watts ?? 0) * a.qty * a.hoursPerDay * 30 * duty / 1000)
 }
 
+/** Honest {lo,hi} band on the monthly estimate. The spread tracks where the
+ *  watts came from — a sticker is nearly exact, "typical" is a guess — plus
+ *  a floor for day-to-day usage wobble. A single number pretends precision
+ *  we don't have; the range shows the real confidence. */
+function estRange(a: Appliance): { lo: number; hi: number } {
+  const mid = estUnits(a)
+  const spread = a.wattSource === 'typical' || a.wattSource === 'unknown' ? 0.35
+    : a.wattSource === 'web' ? 0.20 : 0.12 // user / label / calc — watts known
+  return { lo: Math.max(0, Math.round(mid * (1 - spread))), hi: Math.round(mid * (1 + spread)) }
+}
+
 /** Bill-vs-appliances summary inside the آلات screen — the three numbers stay
  *  separate; the estimate never pretends to be part of the bill. */
 function UnitsSummary({ bills, appliances, activeKey }: {
@@ -1638,20 +1651,28 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   const tips = tipsFor(mine, peak)
   const top = mine.filter((a) => a.watts != null).sort((x, y) => applianceKwh(y) - applianceKwh(x))[0]
 
-  // The "faida" — savings priced in rupees at this bill's average rate, plus
-  // peak-shift savings which are priced directly by the tariff delta, so
-  // the customer hears "agla bill itna kam", not just units.
+  // The "faida" — savings priced at the MARGINAL slab rate when the bill has
+  // a ladder (saved units peel off the most expensive band first — average
+  // rate understates it), falling back to the bill's average rate when no
+  // ladder applies. Peak-shift savings stay priced by the tariff delta.
   const rate = unitRate(active.bill.amount_due_pkr, active.bill.units_kwh)
+  const margin = (u: number) => marginalSaving(active, u)
+  const hasMargin = margin(1) != null
   const priced = tips.map(({ tip, from }) => ({
     tip, from,
-    rs: tip.savingRs ?? (tip.savingUnits != null && rate != null ? tip.savingUnits * rate : 0),
+    rs: tip.savingRs ?? (tip.savingUnits != null
+      ? (margin(tip.savingUnits) ?? (rate != null ? tip.savingUnits * rate : 0))
+      : 0),
     units: tip.savingUnits ?? 0,
   }))
   const hero = priced.reduce<typeof priced[number] | null>(
     (best, t) => (t.rs + t.units > (best ? best.rs + best.units : 0) ? t : best), null)
   const totalUnits = tips.reduce((s, { tip }) => s + (tip.savingUnits ?? 0), 0)
   const peakRs = tips.reduce((s, { tip }) => s + (tip.savingRs ?? 0), 0)
-  const totalRs = Math.round((rate != null && totalUnits > 0 ? totalUnits * rate : 0) + peakRs) || null
+  const usageRs = totalUnits > 0
+    ? (margin(totalUnits) ?? (rate != null ? Math.round(totalUnits * rate) : 0))
+    : 0
+  const totalRs = Math.round(usageRs + peakRs) || null
   const nextAmount = totalRs != null && active.bill.amount_due_pkr != null
     ? Math.max(0, Math.round(active.bill.amount_due_pkr - totalRs)) : null
   // Where the faida actually comes from — the biggest contributors, named.
@@ -1685,13 +1706,13 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
         {restRs > 5 && <li>{TP.faidaRest(restRs)}</li>}
       </ul>}
       <small>{TP.faidaHow}</small>
-      <small>{TP.rateNote}</small>
+      <small>{hasMargin ? TP.marginNote : TP.rateNote}</small>
     </div>}
     {top && !hero?.from && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
     {peak && <p className="hint">{TP.peakNote(getLang() === 'en' ? peak.en : peak.ur, peak.delta)}</p>}
     <p className="tip-how">{S.tipHow}</p>
     <div className="tip-list">
-      {priced.map(({ tip, from }, i) => <div key={tip.id} className="tip-row">
+      {priced.map(({ tip, from, rs }, i) => <div key={tip.id} className="tip-row">
         <span className={`tip-ic tic-${i % 4}`} aria-hidden="true">{tip.savingRs != null && tip.savingUnits == null ? '⏰' : '💡'}</span>
         <div className="tip-body">
           <p className="tip-text">{tip.text}</p>
@@ -1699,7 +1720,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
             ? `${TP.usesUnits(from.name, applianceKwh(from))} · `
             : (from?.name ? `${from.name} · ` : '')}
             {tip.savingUnits != null
-              ? (rate != null ? TP.savingRs(tip.savingUnits, Math.round(tip.savingUnits * rate)) : TP.saving(tip.savingUnits))
+              ? (rs > 0 ? TP.savingRs(tip.savingUnits, Math.round(rs)) : TP.saving(tip.savingUnits))
               : tip.savingRs != null ? TP.peakSave(tip.savingRs)
               : TP.noSavingEstimate}</p>
         </div>

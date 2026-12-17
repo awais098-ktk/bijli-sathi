@@ -70,18 +70,24 @@ export interface Ladder {
   nextSlab: string | null
 }
 
+const slabRows = (saved: SavedBill): SlabRow[] | null => {
+  const rr = tariffCtx(saved)
+  if (!rr?.rows) return null
+  const status = consumerStatus(saved)
+  const rows = rr.rows
+    .filter((r) => r.status === status && typeof r.min_units === 'number' && typeof r.variable === 'number')
+    .sort((a, b) => (a.min_units ?? 0) - (b.min_units ?? 0))
+  return rows.length ? rows : null
+}
+
 /** Cumulative slab fill — Pakistani domestic billing charges each unit at
  *  its own band's rate (1-100 @ r1, 101-200 @ r2 …), not the whole bill at
  *  the top rate. */
 export function slabLadder(saved: SavedBill): Ladder | null {
   const rr = tariffCtx(saved)
   const units = billedUnits(saved)
-  if (!rr?.rows || !units) return null
-  const status = consumerStatus(saved)
-  const rows = rr.rows
-    .filter((r) => r.status === status && typeof r.min_units === 'number' && typeof r.variable === 'number')
-    .sort((a, b) => (a.min_units ?? 0) - (b.min_units ?? 0))
-  if (!rows.length) return null
+  const rows = slabRows(saved)
+  if (!rr || !rows || !units) return null
 
   const fills: SlabFill[] = []
   let computed = 0
@@ -100,11 +106,40 @@ export function slabLadder(saved: SavedBill): Ladder | null {
   if (!fills.length) return null
   const next = rows[fills.length] // fills map 1:1 onto rows, in order
   return {
-    fills, computed, status,
+    fills, computed, status: consumerStatus(saved),
     tariff: rr.tariff ?? null, notification: rr.notification ?? null,
     nextRate: typeof next?.variable === 'number' ? next.variable : null,
     nextSlab: next?.slab ?? null,
   }
+}
+
+// ---------------------------------------------------- marginal-rate savings
+
+/** Energy charge for `units` kWh on this bill's own ladder. */
+export function slabCost(saved: SavedBill, units: number): number | null {
+  const rows = slabRows(saved)
+  if (!rows || units < 0 || !Number.isFinite(units)) return null
+  let cost = 0, remaining = units
+  for (const r of rows) {
+    const band = (r.max_units ?? Infinity) - (r.min_units ?? 0) + 1
+    const inBand = Math.min(Math.max(remaining, 0), band)
+    cost += inBand * (r.variable ?? 0)
+    remaining -= band
+    if (remaining <= 0) break
+  }
+  return cost
+}
+
+/** Rs escaped by cutting `cut` units — peeled off the TOP slab first, which
+ *  is where saved units actually come from (the average rate understates the
+ *  saving). Assumes next month lands roughly where this bill did. Null when
+ *  the bill has no residential ladder to price against. */
+export function marginalSaving(saved: SavedBill, cut: number): number | null {
+  const units = billedUnits(saved)
+  if (!units || cut <= 0) return null
+  const before = slabCost(saved, units)
+  const after = slabCost(saved, Math.max(0, units - cut))
+  return before != null && after != null ? Math.round(before - after) : null
 }
 
 // ------------------------------------------------------------- verification
