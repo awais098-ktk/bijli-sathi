@@ -179,14 +179,28 @@ def _consumer_name(page: _Node) -> tuple[list[str], str | None]:
         for i, node in enumerate(seq):
             if "en-lbl" not in node.classes:
                 continue
-            # "NAME" may print as "NAME:" etc. — strip a trailing colon.
-            if _clean(node.text()).upper().rstrip(":").strip() != "NAME":
+            # The field prints as "NAME", "NAME:" or "NAME & ADDRESS".
+            label = _clean(node.text()).upper().rstrip(":").strip()
+            if not label.startswith("NAME"):
                 continue
             for nxt in seq[i + 1:]:
                 if "en-lbl" in nxt.classes:
                     break
+                lines = _lines(nxt)
+                if len(lines) <= 1:
+                    parts = [_clean(c.text()) for c in nxt.elements()]
+                    if len([p for p in parts if p]) > 1:
+                        lines = [p for p in parts if p]
+                if not lines:
+                    continue
+                # A NAME & ADDRESS field carries several lines; the consumer
+                # name is the first line without digits — never emit the
+                # address lines below it.
+                line = next((l for l in lines if not re.search(r"\d", l)),
+                            lines[0] if label == "NAME" else "")
+                name = _clean(re.split(r"[,;|]", line)[0])
                 try:
-                    name = _value(nxt.text())
+                    name = _value(name)
                 except BillPageUnreadable:
                     name = ""
                 if name:
@@ -400,6 +414,11 @@ def sanitize_bill(html: str, *, reference: str, company: str = "IESCO") -> tuple
         sections = [consumer_lines, _dates(page), _connection(page), _registers(page, net_rows),
                     net_lines, charges, _payable(page), _history(page)]
         digit_groups, phrases = _identifiers(page)
+        if consumer_name:
+            # Parts of the NAME & ADDRESS value are collected as identity
+            # phrases; the piece we intentionally emit is not a leak.
+            name_lower = consumer_name.lower()
+            phrases = {p for p in phrases if p not in name_lower}
     except BillPageUnreadable:
         raise
     except Exception:  # noqa: BLE001 - any parsing surprise means the layout changed
