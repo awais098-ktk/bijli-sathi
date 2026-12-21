@@ -105,12 +105,15 @@ const S_UR = {
   shareBill: 'بل شیئر کریں',
   shareCopied: 'خلاصہ کاپی ہو گیا — کہیں بھی لگا کر بھیجیں',
   budgetTitle: 'ماہانہ ہدف',
+  budgetTarget: (t: number) => `ہدف: ${t.toLocaleString('en-PK')} روپے`,
   budgetSet: 'اس ماہ بل کا ہدف — روپے میں (مثلاً 5000)',
   budgetOver: (est: number, diff: number) => `اندازہ ~${est.toLocaleString('en-PK')} روپے — ہدف سے ~${diff.toLocaleString('en-PK')} زیادہ`,
   budgetUnder: (est: number, target: number) => `اندازہ ~${est.toLocaleString('en-PK')} روپے — ہدف ${target.toLocaleString('en-PK')} کے اندر ہے ✓`,
   budgetPlan: 'ہدف پورا کرنے کا طریقہ:',
   budgetCut: (name: string, hrs: number, rs: number) =>
     `${name} روز ${hrs} گھنٹے کم چلائیں → ~${rs.toLocaleString('en-PK')} روپے کم`,
+  budgetRest: (rs: number) =>
+    `+ ~${rs.toLocaleString('en-PK')} روپے اور — باقی آلات بھی کم چلانے ہوں گے`,
   budgetClear: 'ہدف ہٹائیں',
   voiceLabel: 'آواز',
   voicePick: 'سن کر پسندیدہ آواز منتخب کریں',
@@ -277,12 +280,15 @@ const S_EN: typeof S_UR = {
   shareBill: 'Share bill',
   shareCopied: 'Summary copied — paste it anywhere to send',
   budgetTitle: 'Monthly target',
+  budgetTarget: (t: number) => `Target: Rs ${t.toLocaleString('en-PK')}`,
   budgetSet: "This month's bill target, in rupees (e.g. 5000)",
   budgetOver: (est: number, diff: number) => `Estimate ~Rs ${est.toLocaleString('en-PK')} — ~Rs ${diff.toLocaleString('en-PK')} over target`,
   budgetUnder: (est: number, target: number) => `Estimate ~Rs ${est.toLocaleString('en-PK')} — within the Rs ${target.toLocaleString('en-PK')} target ✓`,
   budgetPlan: 'How to hit the target:',
   budgetCut: (name: string, hrs: number, rs: number) =>
     `Run ${name} ${hrs}h/day less → ~Rs ${rs.toLocaleString('en-PK')} less`,
+  budgetRest: (rs: number) =>
+    `+ ~Rs ${rs.toLocaleString('en-PK')} more — the other appliances also need cutting`,
   budgetClear: 'Remove target',
   voiceLabel: 'Voice',
   voicePick: 'Listen and pick your favourite voice',

@@ -1652,6 +1652,7 @@ function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
   // Over target → a concrete plan: cut the biggest appliances' daily hours,
   // largest first, until the deficit is covered (each line priced in Rs).
   const plan: { name: string; hrs: number; rs: number }[] = []
+  let planRest = 0
   if (budget != null && estPkr != null && estPkr > budget && rate != null) {
     let need = estPkr - budget
     for (const a of [...mine].filter((x) => x.watts != null && x.hoursPerDay > 0.5)
@@ -1667,6 +1668,9 @@ function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
       plan.push({ name: a.name, hrs, rs: Math.round(perHourRs * hrs) })
       need -= perHourRs * hrs
     }
+    // Capped cuts may not cover the whole deficit — show the leftover
+    // honestly instead of letting the lines look like they sum wrong.
+    planRest = Math.max(0, Math.round(need))
   }
   const setTarget = () => {
     const v = parseFloat(draft.replace(/,/g, ''))
@@ -1682,6 +1686,7 @@ function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
           <button type="button" className="mini-mic" onClick={setTarget}>✓</button>
         </div>
       : <>
+          <p className="hint"><strong>{S.budgetTarget(budget)}</strong></p>
           {estPkr != null && <p className={estPkr > budget ? 'warn' : 'hint'}>
             {estPkr > budget ? S.budgetOver(estPkr, estPkr - budget) : S.budgetUnder(estPkr, budget)}
           </p>}
@@ -1690,6 +1695,7 @@ function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
           {plan.length > 0 && <div className="budget-plan">
             <strong>{S.budgetPlan}</strong>
             {plan.map((p, i) => <p key={i} className="hint">• {S.budgetCut(p.name, p.hrs, p.rs)}</p>)}
+            {planRest > 10 && <p className="hint">• {S.budgetRest(planRest)}</p>}
           </div>}
           <button type="button" className="mini-mic" onClick={() => { saveBudget(saved.refNumber, null); setBudget(null) }}>{S.budgetClear}</button>
         </>}
