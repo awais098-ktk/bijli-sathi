@@ -172,29 +172,35 @@ def _consumer_name(page: _Node) -> tuple[list[str], str | None]:
     # Labels and values in document order: the name is the val-space right
     # after the NAME label — siblings, nested in the row, or wrapped another
     # way, this order holds regardless of the page's div structure.
-    seq = [n for n in card.find_all()
-           if "en-lbl" in n.classes or any(c.startswith("val-space") for c in n.classes)]
-    labels = [_clean(n.text()).upper() for n in seq if "en-lbl" in n.classes]
-    for i, node in enumerate(seq):
-        if "en-lbl" not in node.classes:
-            continue
-        # "NAME" may print as "NAME:" etc. — strip a trailing colon.
-        if _clean(node.text()).upper().rstrip(":").strip() != "NAME":
-            continue
-        for nxt in seq[i + 1:]:
-            if "en-lbl" in nxt.classes:
-                break
-            try:
-                name = _value(nxt.text())
-            except BillPageUnreadable:
-                name = ""
-            if name:
-                logger.warning("consumer name found: %s", name)
-                return ["[Consumer]", "Customer name: " + name], name
-        logger.warning("NAME label present but no value follows; labels=%s", labels)
-        return [], None
-    logger.warning("no NAME label in the consumer card; labels=%s", labels)
-    return [], None
+    def scan(container: _Node) -> tuple[list[str], str | None] | None:
+        seq = [n for n in container.find_all()
+               if "en-lbl" in n.classes or any(c.startswith("val-space") for c in n.classes)]
+        labels = [_clean(n.text()).upper() for n in seq if "en-lbl" in n.classes]
+        for i, node in enumerate(seq):
+            if "en-lbl" not in node.classes:
+                continue
+            # "NAME" may print as "NAME:" etc. — strip a trailing colon.
+            if _clean(node.text()).upper().rstrip(":").strip() != "NAME":
+                continue
+            for nxt in seq[i + 1:]:
+                if "en-lbl" in nxt.classes:
+                    break
+                try:
+                    name = _value(nxt.text())
+                except BillPageUnreadable:
+                    name = ""
+                if name:
+                    logger.warning("consumer name found: %s", name)
+                    return ["[Consumer]", "Customer name: " + name], name
+            logger.warning("NAME label present but no value follows; labels=%s", labels)
+            return [], None
+        logger.warning("no NAME label; labels=%s", labels)
+        return None
+
+    found = scan(card)
+    if found is None:
+        found = scan(page) or ([], None)
+    return found or ([], None)
 
 
 def _connection(page: _Node) -> list[str]:
