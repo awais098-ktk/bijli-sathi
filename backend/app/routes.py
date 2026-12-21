@@ -204,7 +204,8 @@ def lookup_bill(body: LookupBody, request: Request):
                 return _refusal(422, "captcha_invalid", "Enter the 4–8 letter code shown in the picture.")
 
         page = iesco_portal.finish_lookup(start, answer)
-        text, charge_layout = iesco_sanitize.sanitize_bill(page, reference=resolved, company=body.disco.upper())
+        text, charge_layout, page_name = iesco_sanitize.sanitize_bill(page, reference=resolved,
+                                                                     company=body.disco.upper())
     except iesco_portal.CaptchaFailed:
         # Fresh session + fresh image so the customer can try the new code.
         try:
@@ -243,6 +244,10 @@ def lookup_bill(body: LookupBody, request: Request):
             data.update(repair_bill_fields(text, missing))
         except Exception:
             logger.exception("Field repair pass failed")
+    # The name parsed from the page is the printed truth — it wins over the
+    # model's transcription, which can drop it or misread it.
+    if page_name:
+        data["customer_name"] = page_name
     _attach_tariff_context(data)
     bill = {
         "month": data.get("bill_month"),

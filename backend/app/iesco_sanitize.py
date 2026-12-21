@@ -161,17 +161,24 @@ def _dates(page: _Node) -> list[str]:
     return out
 
 
-def _consumer_name(page: _Node) -> list[str]:
+def _consumer_name(page: _Node) -> tuple[list[str], str | None]:
     """The printed customer name — the one identity the customer wants echoed
     back (the photo path sends it to the model anyway)."""
     card = _required(page.find("consumer-detail-card--gbn"), "consumer card")
     for row in card.find_all("label-row"):
         label = _clean(row.find("en-lbl").text() if row.find("en-lbl") else "").upper()
-        if label == "NAME":
-            nxt = _next_value(row)
-            if nxt:
-                return ["[Consumer]", "Customer name: " + _value(nxt.text())]
-    return []
+        if label != "NAME":
+            continue
+        # The value usually sits in a val-space sibling; on some pages it is
+        # nested inside the label row itself — look there too.
+        node = _next_value(row) or next(
+            (n for n in row.find_all() if any(c.startswith("val-space") for c in n.classes)), None)
+        if node:
+            name = _value(node.text())
+            if name:
+                return ["[Consumer]", "Customer name: " + name], name
+        return [], None
+    return [], None
 
 
 def _connection(page: _Node) -> list[str]:
@@ -348,12 +355,15 @@ def sanitize(html: str, *, reference: str, company: str = "IESCO") -> str:
     return sanitize_bill(html, reference=reference, company=company)[0]
 
 
-def sanitize_bill(html: str, *, reference: str, company: str = "IESCO") -> tuple[str, dict]:
-    """The billing text and the charges layout read from the page (see _layout).
+def sanitize_bill(html: str, *, reference: str, company: str = "IESCO") -> tuple[str, dict, str | None]:
+    """The billing text, the charges layout read from the page (see _layout),
+    and the printed customer name when the page carries it.
 
     The layout comes from the page's own row order, not from the AI, so the bill
     checks can tell which amounts the current bill and the grand total include.
     It is always returned, unconfirmed when the page's totals cannot be found.
+    The name is parsed from the page itself — callers store it directly instead
+    of trusting the model's transcription of the sanitized text.
     """
     if not isinstance(html, str) or not html:
         raise BillPageUnreadable()
@@ -364,7 +374,8 @@ def sanitize_bill(html: str, *, reference: str, company: str = "IESCO") -> tuple
         page = _required(tree.root.find(element_id="maincontent-1"), "bill container")
         net_lines, net_rows = _net_metering(page)
         charges, layout = _charges(page)
-        sections = [_consumer_name(page), _dates(page), _connection(page), _registers(page, net_rows),
+        consumer_lines, consumer_name = _consumer_name(page)
+        sections = [consumer_lines, _dates(page), _connection(page), _registers(page, net_rows),
                     net_lines, charges, _payable(page), _history(page)]
         digit_groups, phrases = _identifiers(page)
     except BillPageUnreadable:
@@ -384,4 +395,4 @@ def sanitize_bill(html: str, *, reference: str, company: str = "IESCO") -> tuple
     lowered = text.lower()
     if any(phrase in lowered for phrase in phrases):
         raise BillPageUnreadable()
-    return text, layout
+    return text, layout, consumer_name
