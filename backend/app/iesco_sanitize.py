@@ -10,6 +10,7 @@ appear. When the page does not have the expected layout, it stops too
 """
 from __future__ import annotations
 
+import logging
 import re
 from html.parser import HTMLParser
 
@@ -34,6 +35,9 @@ CONNECTION_FIELDS = {"CATEGORY": "Consumer category", "TARIFF CATEGORY": "Tariff
 METER_COLUMNS = ("MF", "PREVIOUS READING", "PRESENT READING", "UNITS")
 MAX_REGISTERS = 8
 MAX_VALUE_CHARS = 60
+
+
+logger = logging.getLogger(__name__)
 
 
 class BillPageUnreadable(UnexpectedPage):
@@ -165,19 +169,30 @@ def _consumer_name(page: _Node) -> tuple[list[str], str | None]:
     """The printed customer name — the one identity the customer wants echoed
     back (the photo path sends it to the model anyway)."""
     card = _required(page.find("consumer-detail-card--gbn"), "consumer card")
-    for row in card.find_all("label-row"):
-        label = _clean(row.find("en-lbl").text() if row.find("en-lbl") else "").upper()
-        if label != "NAME":
+    # Labels and values in document order: the name is the val-space right
+    # after the NAME label — siblings, nested in the row, or wrapped another
+    # way, this order holds regardless of the page's div structure.
+    seq = [n for n in card.find_all()
+           if "en-lbl" in n.classes or any(c.startswith("val-space") for c in n.classes)]
+    labels = [_clean(n.text()).upper() for n in seq if "en-lbl" in n.classes]
+    for i, node in enumerate(seq):
+        if "en-lbl" not in node.classes:
             continue
-        # The value usually sits in a val-space sibling; on some pages it is
-        # nested inside the label row itself — look there too.
-        node = _next_value(row) or next(
-            (n for n in row.find_all() if any(c.startswith("val-space") for c in n.classes)), None)
-        if node:
-            name = _value(node.text())
+        # "NAME" may print as "NAME:" etc. — strip a trailing colon.
+        if _clean(node.text()).upper().rstrip(":").strip() != "NAME":
+            continue
+        for nxt in seq[i + 1:]:
+            if "en-lbl" in nxt.classes:
+                break
+            try:
+                name = _value(nxt.text())
+            except BillPageUnreadable:
+                name = ""
             if name:
                 return ["[Consumer]", "Customer name: " + name], name
+        logger.info("NAME label present but no value follows; labels=%s", labels)
         return [], None
+    logger.info("no NAME label in the consumer card; labels=%s", labels)
     return [], None
 
 
