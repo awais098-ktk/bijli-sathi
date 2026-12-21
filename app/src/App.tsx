@@ -1659,7 +1659,10 @@ function BudgetCard({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) {
       if (need <= 0 || plan.length >= 3) break
       const perHourRs = (a.watts! * a.qty * 30 * (a.duty ?? dutyOf(a.en)) / 1000) * rate
       if (perHourRs < 1) continue
-      const hrs = Math.min(Math.max(1, Math.ceil(need / perHourRs)), Math.floor(a.hoursPerDay))
+      // A cut must be livable — never "run the fridge 24h less". Always-on
+      // devices cap at a few hours; others at ~60% of stated use.
+      const maxCut = Math.floor(a.hoursPerDay > 20 ? 4 : a.hoursPerDay * 0.6)
+      const hrs = Math.min(Math.max(1, Math.ceil(need / perHourRs)), maxCut)
       if (hrs < 1) continue
       plan.push({ name: a.name, hrs, rs: Math.round(perHourRs * hrs) })
       need -= perHourRs * hrs
@@ -1770,6 +1773,37 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
       <small>{TP.faidaHow}</small>
       <small>{hasMargin ? TP.marginNote : TP.rateNote}</small>
     </div>}
+    {(() => {
+      // Reduction plan — concrete daily hour-cuts on the biggest eaters,
+      // each priced at the marginal slab rate. This is the "how do I get
+      // the bill down" answer the habit tips alone couldn't give.
+      const cuts = mine
+        .filter((a) => a.watts != null && a.hoursPerDay > 0.25 && a.hoursPerDay <= 20)
+        .sort((x, y) => applianceKwh(y) - applianceKwh(x))
+        .slice(0, 4)
+        .map((a) => {
+          const cut = Math.round(Math.min(a.hoursPerDay * 0.5, Math.max(0.25, a.hoursPerDay * 0.3)) * 4) / 4
+          const saveKwh = Math.round(a.watts! * a.qty * cut * 30 * (a.duty ?? dutyOf(a.en)) / 1000)
+          if (saveKwh < 1) return null
+          return { a, cut, saveKwh, rs: margin(saveKwh) ?? (rate != null ? Math.round(saveKwh * rate) : null) }
+        })
+        .filter((p): p is { a: Appliance; cut: number; saveKwh: number; rs: number | null } => p != null)
+      if (!cuts.length) return null
+      const cutUnits = cuts.reduce((s, p) => s + p.saveKwh, 0)
+      const cutRs = margin(cutUnits) ?? (rate != null ? Math.round(cutUnits * rate) : null)
+      const cutNext = cutRs != null && active.bill.amount_due_pkr != null
+        ? Math.max(0, Math.round(active.bill.amount_due_pkr - cutRs)) : null
+      return <div className="budget-plan">
+        <strong>{TP.planTitle}</strong>
+        {cuts.map((p) => <p key={p.a.id} className="hint">
+          • {TP.planRow(p.a.name, p.cut, p.saveKwh)}{p.rs != null ? ` ≈ Rs ${p.rs.toLocaleString('en-PK')}` : ''}
+        </p>)}
+        {cutRs != null && <p className="hint">
+          <strong>{TP.planTotal(cutRs)}</strong>
+          {cutNext != null && ` — ${TP.nextBill(active.bill.amount_due_pkr!, cutNext)}`}
+        </p>}
+      </div>
+    })()}
     {top && !hero?.from && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
     {peak && <p className="hint">{TP.peakNote(getLang() === 'en' ? peak.en : peak.ur, peak.delta)}</p>}
     {peak?.delta != null && (() => {

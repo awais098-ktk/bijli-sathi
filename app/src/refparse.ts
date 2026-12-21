@@ -108,6 +108,8 @@ const SMALL_WORDS: Record<string, number> = {
   nau: 9, no: 9, das: 10, dasghante: 10, gyarah: 11, barah: 12, terah: 13,
   chaudah: 14, choda: 14, pandrah: 15, solah: 16, satrah: 17, atharah: 18,
   unnis: 19, unees: 19, bees: 20, ikkis: 21, bais: 22, teis: 23, chaubis: 24,
+  tees: 30, tis: 30, chalis: 40, chalees: 40, paintalis: 45, pachas: 50,
+  pachpan: 55, sath: 60, saath: 60, thirty: 30, forty: 40, fifty: 50, sixty: 60,
   ghanta: -1, ghante: -1, hour: -1, hours: -1,
 }
 
@@ -147,7 +149,9 @@ export function smallNumberOf(transcript: string): number | null {
     if (n !== undefined && n >= 0) return n
     if (/^\d{1,3}(\.\d)?$/.test(word)) {
       const v = parseFloat(word)
-      if (v >= 0 && v <= 24) return v
+      // The caller scales by unit (minutes/weekly → hours/day) and clamps to
+      // 24 there — rejecting >24 here silently killed "30 min per week".
+      if (v >= 0 && v <= 720) return v
     }
   }
   return null

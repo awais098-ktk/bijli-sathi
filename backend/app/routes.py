@@ -455,7 +455,7 @@ APPLIANCE_PARSE_SCHEMA = {
 APPLIANCE_INSTRUCTIONS = """You hear a transcript of an ordinary Pakistani electricity customer telling the app which electric appliances they have at home, in Urdu, roman Urdu or English.
 
 Extract each appliance they mention:
-- name: short canonical English name. Keep size words that change the appliance: "dedh ton" / "sawa ton" → 'AC 1.5 ton', "do ton" → 'AC 2 ton'. Keep variant words too — "inverter AC" → 'inverter AC', "DC pankha" → 'DC fan', "inverter frij" → 'inverter fridge' (they draw very different watts). Roman-Urdu appliance words map the same way: "pankha" → 'ceiling fan', "frij" → 'fridge', "motor" → 'water motor'.
+- name: short canonical English name. Keep size words that change the appliance: "dedh ton" / "sawa ton" → 'AC 1.5 ton', "do ton" → 'AC 2 ton'. Keep variant words too — "inverter AC" → 'inverter AC', "DC pankha" → 'DC fan', "inverter frij" → 'inverter fridge' (they draw very different watts). Roman-Urdu appliance words map the same way: "pankha" → 'ceiling fan', "frij" → 'fridge', "motor" → 'water motor'. Keep compound devices as themselves — 'gas compressor' → 'compressor', 'stabilizer' → 'voltage stabilizer' — never fold them into 'iron' or 'AC'.
 - quantity: how many they have; Urdu and roman-Urdu number words count too ("do" = 2, "teen" = 3, "paanch" = 5, "das" = 10). Default 1. "Dedh/sawa" before a size word is the SIZE (1.5 ton), never the count.
 - watts and hours_per_day: only when the user actually stated them, else null.
 
@@ -464,7 +464,7 @@ NEVER invent appliances — if the transcript names no appliance clearly (silenc
 
 APPLIANCE_PHOTO_INSTRUCTIONS = """You see a photo taken inside a Pakistani home. List every electric appliance actually visible in it.
 
-- name: short canonical English name — 'ceiling fan', 'pedestal fan', 'fridge', 'freezer', 'AC 1.5 ton' (tonnage only if clearly marked on the unit), 'TV', 'washing machine', 'water motor', 'iron', 'microwave', 'oven', 'LED bulb', 'tube light', 'phone charger', 'laptop', 'computer', 'water dispenser', 'air cooler', 'heater', 'UPS/inverter'.
+- name: short canonical English name — 'ceiling fan', 'pedestal fan', 'fridge', 'freezer', 'AC 1.5 ton' (tonnage only if clearly marked on the unit), 'TV', 'washing machine', 'water motor', 'iron', 'microwave', 'oven', 'LED bulb', 'tube light', 'phone charger', 'laptop', 'computer', 'water dispenser', 'air cooler', 'heater', 'UPS/inverter', 'voltage stabilizer'.
 - quantity: count each visible unit separately (two fans in frame → quantity 2). Default 1.
 - watts and hours_per_day: always null — a photo cannot reveal either.
 - heard: a short English restatement, e.g. '2 ceiling fan, 1 fridge, 1 TV'.
@@ -477,6 +477,7 @@ Do not skip the small things — bulbs, tube lights, chargers and switches are a
 Be conservative — a low-quality frame invites guesses, and every guess lands on the user's bill:
 - A wall socket, switch, plug or wire is NOT an appliance — a charger only counts when the charger brick itself is clearly visible.
 - A plain box, cabinet or junction panel is NOT a UPS/inverter — only report one when the unit is clearly identifiable (floor unit with batteries/cabling or a labelled wall unit).
+- A voltage stabilizer (a small box with a watt/VA rating plate, often sitting beside a fridge or AC) is 'voltage stabilizer', NOT a UPS/inverter.
 - If you are not confident an object is a specific appliance, leave it out — the user can add missing items by voice. Fewer true items beats extra invented ones."""
 
 

@@ -400,6 +400,10 @@ const TP_UR = {
   noSavingEstimate: 'کتنا بچے گا یہ اندازہ نہیں لگا سکتے',
   noAppliances: 'پہلے "آلات" ٹیب سے آلات بتائیے — تب آپ کے حساب کے مشورے بنیں گے',
   noBill: 'پہلے اپنا بل لائیے — مشورے اسی نمبر کے آلات پر بنتے ہیں',
+  planTitle: 'کمی کا پلان — روز اتنا کم چلائیں:',
+  planRow: (name: string, cut: number, units: number) =>
+    `${name} روز ${cut >= 1 ? `${cut} گھنٹے` : `${Math.round(cut * 60)} منٹ`} کم → ~${units} یونٹ/مہینہ`,
+  planTotal: (rs: number) => `سب مل کر: ~${rs.toLocaleString('en-PK')} روپے/مہینہ`,
   touPlanTitle: 'پیک پلان — کام کا وقت بدلیے، یونٹ وہی، قیمت کم',
   touPlanRow: (name: string, rs: number) =>
     `${name} آف پیک میں چلائیں → ~${rs.toLocaleString('en-PK')} روپے/مہینہ بچت`,
@@ -428,6 +432,10 @@ const TP_EN: typeof TP_UR = {
   noSavingEstimate: 'Can’t estimate the saving',
   noAppliances: 'Add appliances on the "Appliances" tab first — tips follow your list',
   noBill: 'Fetch your bill first — tips are per meter',
+  planTitle: 'Reduction plan — run this much less daily:',
+  planRow: (name: string, cut: number, units: number) =>
+    `Run ${name} ${cut >= 1 ? `${cut}h` : `${Math.round(cut * 60)} mins`} less daily → ~${units} units/mo`,
+  planTotal: (rs: number) => `All together: ~Rs ${rs.toLocaleString('en-PK')}/mo`,
   touPlanTitle: 'Peak plan — shift the timing, same units, lower price',
   touPlanRow: (name: string, rs: number) =>
     `Run ${name} off-peak → ~Rs ${rs.toLocaleString('en-PK')}/mo saved`,

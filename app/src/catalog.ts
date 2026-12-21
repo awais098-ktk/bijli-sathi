@@ -63,6 +63,9 @@ export const CATALOG: Record<string, CatalogEntry> = {
   // estimate; the default is real charging time, not plugged-in time.
   'phone charger':    { ur: 'موبائل چارجر',      watts: 20,   cycling: true,  defaultHours: 3,  aliases: ['charger', 'mobile charger', 'fast charger', 'charging brick', 'adapter', 'vivo charger'] },
   'laptop charger':   { ur: 'لیپ ٹاپ چارجر',     watts: 65,   cycling: true,  defaultHours: 4,  aliases: ['laptop adapter', 'laptop charging'] },
+  // A stabilizer is a pass-through device — its own draw is small, but it
+  // sits plugged in 24/7 so it still shows on the bill.
+  'voltage stabilizer': { ur: 'اسٹیبلائزر',     watts: 30,   cycling: true,  defaultHours: 24, duty: 0.5, aliases: ['stabilizer', 'steblizer', 'stablizer', 'voltage regulator'] },
   // A UPS/inverter only draws real power while charging its batteries after
   // an outage — standby draw is small. cycling marks that duty cycle.
   'ups/inverter':     { ur: 'یو پی ایس/انورٹر',   watts: 150,  cycling: true,  defaultHours: 4,  duty: 0.5,  aliases: ['ups', 'inverter', 'homage', 'inverex', 'battery backup'] },
@@ -90,10 +93,14 @@ export function canonicalEn(name: string): string | null {
 
 /** Map a parsed/typed appliance name to a catalog entry; null when unknown.
  *  Exact alias hits win over fuzzy ones — otherwise 'inverter' would match
- *  the 'inverter ac …' aliases and become an air conditioner. */
+ *  the 'inverter ac …' aliases and become an air conditioner. Fuzzy matching
+ *  is whole-WORD, not substring — 'press' must never match 'compressor'
+ *  (a gas compressor is not an iron). */
 export function matchCatalog(name: string): CatalogEntry | null {
   const n = _norm(name)
   for (const [alias, entry] of _index) if (n === alias) return entry
-  for (const [alias, entry] of _index) if (n.includes(alias) || alias.includes(n)) return entry
+  const bounded = (phrase: string) => new RegExp(`(?:^| )${phrase}(?: |$)`)
+  for (const [alias, entry] of _index) if (bounded(alias).test(n)) return entry
+  for (const [alias, entry] of _index) if (n.length >= 3 && bounded(n).test(alias)) return entry
   return null
 }
