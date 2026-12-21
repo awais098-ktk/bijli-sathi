@@ -189,10 +189,11 @@ def _consumer_name(page: _Node) -> tuple[list[str], str | None]:
             except BillPageUnreadable:
                 name = ""
             if name:
+                logger.warning("consumer name found: %s", name)
                 return ["[Consumer]", "Customer name: " + name], name
-        logger.info("NAME label present but no value follows; labels=%s", labels)
+        logger.warning("NAME label present but no value follows; labels=%s", labels)
         return [], None
-    logger.info("no NAME label in the consumer card; labels=%s", labels)
+    logger.warning("no NAME label in the consumer card; labels=%s", labels)
     return [], None
 
 
