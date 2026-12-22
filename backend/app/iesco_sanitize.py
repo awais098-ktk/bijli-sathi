@@ -165,16 +165,48 @@ def _dates(page: _Node) -> list[str]:
     return out
 
 
+def _name_prefix(text: str) -> str:
+    """Words up to the first digit-carrying word in a merged name+address
+    blob, dropping trailing abbreviations like "H.NO" or a dangling "S/O"."""
+    words = []
+    for w in re.split(r"\s+", text):
+        if re.search(r"\d", w):
+            break
+        words.append(w)
+    while words and ("." in words[-1] or len(words[-1]) <= 1
+                     or words[-1].upper() in ("S/O", "W/O", "D/O", "C/O", "S\\O")):
+        words.pop()
+    return " ".join(words)
+
+
 def _consumer_name(page: _Node) -> tuple[list[str], str | None]:
     """The printed customer name — the one identity the customer wants echoed
     back (the photo path sends it to the model anyway)."""
     card = _required(page.find("consumer-detail-card--gbn"), "consumer card")
-    # Labels and values in document order: the name is the val-space right
-    # after the NAME label — siblings, nested in the row, or wrapped another
-    # way, this order holds regardless of the page's div structure.
+
+    def name_from(node: _Node, label: str) -> str:
+        """The consumer-name line inside a value element — never the address."""
+        lines = _lines(node)
+        if len(lines) <= 1:
+            parts = [p for p in (_clean(c.text()) for c in node.elements()) if p]
+            if len(parts) > 1:
+                lines = parts
+        if not lines:
+            return ""
+        # A NAME & ADDRESS field carries several lines; the consumer name is
+        # the first line without digits — address lines carry house numbers.
+        line = next((l for l in lines if not re.search(r"\d", l)),
+                    lines[0] if label == "NAME" else "")
+        if not line:
+            line = _name_prefix(lines[0])
+        name = _clean(re.split(r"[,;|]", line)[0])
+        try:
+            return _value(name)
+        except BillPageUnreadable:
+            return ""
+
     def scan(container: _Node) -> tuple[list[str], str | None] | None:
-        seq = [n for n in container.find_all()
-               if "en-lbl" in n.classes or any(c.startswith("val-space") for c in n.classes)]
+        seq = list(container.find_all())
         labels = [_clean(n.text()).upper() for n in seq if "en-lbl" in n.classes]
         for i, node in enumerate(seq):
             if "en-lbl" not in node.classes:
@@ -183,33 +215,37 @@ def _consumer_name(page: _Node) -> tuple[list[str], str | None]:
             label = _clean(node.text()).upper().rstrip(":").strip()
             if not label.startswith("NAME"):
                 continue
+            # The value is whatever comes after the label until the next
+            # labelled section — its own class varies between page layouts.
             for nxt in seq[i + 1:]:
-                if "en-lbl" in nxt.classes:
+                if "en-lbl" in nxt.classes or nxt.find("en-lbl") is not None:
                     break
-                lines = _lines(nxt)
-                if len(lines) <= 1:
-                    parts = [_clean(c.text()) for c in nxt.elements()]
-                    if len([p for p in parts if p]) > 1:
-                        lines = [p for p in parts if p]
-                if not lines:
+                if set(nxt.classes) & LABEL_TRANSLATIONS or "label-row" in nxt.classes:
                     continue
-                # A NAME & ADDRESS field carries several lines; the consumer
-                # name is the first line without digits — never emit the
-                # address lines below it.
-                line = next((l for l in lines if not re.search(r"\d", l)),
-                            lines[0] if label == "NAME" else "")
-                name = _clean(re.split(r"[,;|]", line)[0])
-                try:
-                    name = _value(name)
-                except BillPageUnreadable:
-                    name = ""
+                name = name_from(nxt, label)
                 if name:
-                    logger.warning("consumer name found: %s", name)
+                    logger.warning("consumer name found: %s (.%s)", name, ".".join(nxt.classes[:3]))
                     return ["[Consumer]", "Customer name: " + name], name
+            # Last resort: the value may be plain text sharing the label's row.
+            row = node.parent
+            if row is not None:
+                tail = _clean(row.text())
+                label_raw = _clean(node.text())
+                if tail.upper().startswith(label_raw.upper()) and len(tail) > len(label_raw):
+                    name = name_from_text(tail[len(label_raw):].lstrip(" :—-"))
+                    if name:
+                        logger.warning("consumer name found in label row: %s", name)
+                        return ["[Consumer]", "Customer name: " + name], name
             logger.warning("NAME label present but no value follows; labels=%s", labels)
             return [], None
         logger.warning("no NAME label; labels=%s", labels)
         return None
+
+    def name_from_text(text: str) -> str:
+        try:
+            return _value(_clean(re.split(r"[,;|]", _name_prefix(text) or text)[0]))
+        except BillPageUnreadable:
+            return ""
 
     found = scan(card)
     if found is None:

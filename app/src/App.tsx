@@ -788,11 +788,20 @@ function BillView({ saved, bills, appliances, meterName, onBack }: {
     const st = fieldState(field)
     return st === 'unreadable' ? S.fieldUnreadable : st ? S.fieldMissing : '—'
   }
-  // Forecast-lite (M8): a range over this meter's past amounts — never a promise.
+  // Forecast-lite (M8): a range over this meter's recent amounts — the
+  // bill's own printed history first, saved bills as fallback. Never a promise.
   const history = bills
     .filter((b) => b.refNumber === saved.refNumber && b.bill.amount_due_pkr != null)
     .map((b) => b.bill.amount_due_pkr!)
-  const forecast = history.length >= 2 ? [Math.min(...history), Math.max(...history)] : null
+  const histRows = (saved.data as Record<string, unknown> | undefined)?.bill_history_rows
+  const histAmounts = Array.isArray(histRows)
+    ? (histRows as Record<string, unknown>[])
+        .map((r) => Number(r.bill_amount_pkr))
+        .filter((n) => Number.isFinite(n) && n > 0)
+    : []
+  const pool = [...histAmounts.slice(-3), ...(bill.amount_due_pkr != null ? [bill.amount_due_pkr] : [])]
+  const forecastSrc = pool.length >= 2 ? pool : history
+  const forecast = forecastSrc.length >= 2 ? [Math.min(...forecastSrc), Math.max(...forecastSrc)] : null
   const [shared, setShared] = useState(false)
 
   const [hearing, setHearing] = useState(false)
