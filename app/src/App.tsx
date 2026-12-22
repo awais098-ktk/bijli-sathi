@@ -801,7 +801,11 @@ function BillView({ saved, bills, appliances, meterName, onBack }: {
     : []
   const pool = [...histAmounts.slice(-3), ...(bill.amount_due_pkr != null ? [bill.amount_due_pkr] : [])]
   const forecastSrc = pool.length >= 2 ? pool : history
-  const forecast = forecastSrc.length >= 2 ? [Math.min(...forecastSrc), Math.max(...forecastSrc)] : null
+  // One extreme month (a summer peak or an arrears bill) shouldn't stretch
+  // the band — with 4+ values, drop the single highest and lowest.
+  const sorted = [...forecastSrc].sort((a, b) => a - b)
+  const band = sorted.length >= 4 ? sorted.slice(1, -1) : sorted
+  const forecast = band.length >= 2 ? [band[0], band[band.length - 1]] : null
   const [shared, setShared] = useState(false)
 
   const [hearing, setHearing] = useState(false)
