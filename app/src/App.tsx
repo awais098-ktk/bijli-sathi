@@ -254,14 +254,17 @@ export function App() {
             {DISCOS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
-        <p className="hero-title">{S.heroTitle}</p>
-        <p className="hero-sub">{S.heroSub}</p>
-        <button type="button" className={`mic${listening ? ' is-live' : ''}`} onClick={toggleMic}
-          aria-label={listening ? S.stop : S.micCta}>
-          <span className="mic-icon">{listening ? '◼' : '🎙'}</span>
-          <span className="mic-label">{listening ? S.listening : S.micCta}</span>
-          <span className="mic-hint">{listening ? S.listeningHint : S.micHint}</span>
-        </button>
+        <HeroArt/>
+        <div className="mic-wrap">
+          <WaveBars/>
+          <button type="button" className={`mic mic-round${listening ? ' is-live' : ''}`} onClick={toggleMic}
+            aria-label={listening ? S.stop : S.micCta}>
+            <span className="mic-icon">{listening ? '◼' : '🎙'}</span>
+          </button>
+          <WaveBars/>
+        </div>
+        <p className="mic-cta">{listening ? S.listening : S.micCta}</p>
+        <p className="mic-sub">{listening ? S.listeningHint : S.micHint}</p>
         {partial && <p className="partial">“{partial}”</p>}
         <div className="typed hero-typed">
           <div className="typed-row">
@@ -271,6 +274,7 @@ export function App() {
           </div>
         </div>
       </section>
+      {bills.length > 0 && <p className="ok-strip">✓ {S.infoOk}</p>}
       {bills.length > 0 && (() => {
         const last = bills[0]
         return <button type="button" className="lastbill" onClick={() => {
@@ -278,9 +282,9 @@ export function App() {
         }}>
           <span className="lastbill-title">{S.lastBill} · <span dir="ltr">{last.bill.month ?? ''}</span></span>
           <span className="lastbill-stats">
-            <span>⚡ <strong dir="ltr">{last.bill.units_kwh ?? '—'}</strong> <small>{S.units}</small></span>
-            <span>💵 <strong dir="ltr">{last.bill.amount_due_pkr != null ? last.bill.amount_due_pkr.toLocaleString('en-PK') : '—'}</strong> <small>{S.rupees}</small></span>
-            <span>📅 <strong dir="ltr">{last.bill.due_date ?? '—'}</strong></span>
+            <span className="lb-cell"><strong dir="ltr">{last.bill.units_kwh ?? '—'}</strong><small>{S.units}</small></span>
+            <span className="lb-cell"><strong dir="ltr">{last.bill.amount_due_pkr != null ? last.bill.amount_due_pkr.toLocaleString('en-PK') : '—'}</strong><small>{S.rupees}</small></span>
+            <span className="lb-cell"><strong dir="ltr">{last.bill.due_date ?? '—'}</strong><small>{S.dueDate}</small></span>
           </span>
           <span className="lastbill-view">{S.viewBill}</span>
         </button>
@@ -459,6 +463,68 @@ export function App() {
 
 /** Confirm by voice or tap — "haan/theek hai" fetches, "nahi/wapas" repeats,
  *  and saying new digits replaces the number outright. */
+function WaveBars() {
+  return <span className="waves" aria-hidden="true">
+    <i/><i/><i/><i/><i/>
+  </span>
+}
+
+function HeroArt() {
+  return <svg className="hero-art" viewBox="0 0 360 110" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#7dd3fc"/><stop offset="1" stopColor="#e0f2fe"/>
+      </linearGradient>
+      <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#1e40af"/><stop offset="1" stopColor="#3b82f6"/>
+      </linearGradient>
+    </defs>
+    <rect width="360" height="110" fill="url(#sky)"/>
+    <circle cx="312" cy="24" r="16" fill="#fde047" stroke="#facc15" stroke-width="3"/>
+    <path d="M0 78 Q60 52 120 74 T240 70 T360 76 V110 H0 Z" fill="#86efac" opacity=".55"/>
+    <path d="M0 88 Q80 66 180 84 T360 86 V110 H0 Z" fill="#4ade80" opacity=".7"/>
+    {/* house */}
+    <rect x="118" y="58" width="78" height="46" rx="3" fill="#fef9c3" stroke="#d6c26a" stroke-width="1.5"/>
+    <polygon points="112,58 157,32 202,58" fill="#b45309"/>
+    <polygon points="157,32 202,58 190,58 157,38 124,58" fill="#92400e" opacity=".3"/>
+    {/* solar panels on roof */}
+    <g transform="rotate(23 150 46)">
+      <rect x="128" y="40" width="40" height="14" rx="1.5" fill="url(#panel)" stroke="#1e3a8a" stroke-width="1"/>
+      <line x1="141" y1="40" x2="141" y2="54" stroke="#bfdbfe" stroke-width="1"/>
+      <line x1="154" y1="40" x2="154" y2="54" stroke="#bfdbfe" stroke-width="1"/>
+      <line x1="128" y1="47" x2="168" y2="47" stroke="#bfdbfe" stroke-width="1"/>
+    </g>
+    {/* door + window */}
+    <rect x="148" y="76" width="16" height="28" rx="2" fill="#78350f"/>
+    <circle cx="160" cy="90" r="1.4" fill="#fef3c7"/>
+    <rect x="128" y="68" width="14" height="14" rx="1.5" fill="#bae6fd" stroke="#7dd3fc" stroke-width="1.5"/>
+    <rect x="172" y="68" width="14" height="14" rx="1.5" fill="#bae6fd" stroke="#7dd3fc" stroke-width="1.5"/>
+    {/* tree */}
+    <rect x="68" y="80" width="6" height="24" fill="#78350f"/>
+    <circle cx="71" cy="72" r="16" fill="#16a34a"/>
+    <circle cx="60" cy="80" r="10" fill="#22c55e"/>
+    <circle cx="82" cy="80" r="10" fill="#22c55e"/>
+    {/* water tank */}
+    <rect x="248" y="48" width="30" height="18" rx="3" fill="#94a3b8"/>
+    <ellipse cx="263" cy="48" rx="15" ry="4" fill="#cbd5e1"/>
+    <rect x="252" y="66" width="4" height="38" fill="#64748b"/>
+    <rect x="270" y="66" width="4" height="38" fill="#64748b"/>
+    {/* electric pole + wire */}
+    <rect x="24" y="46" width="5" height="58" fill="#78350f"/>
+    <rect x="14" y="50" width="25" height="4" rx="2" fill="#78350f"/>
+    <path d="M39 52 Q90 66 112 50" stroke="#475569" stroke-width="1.5" fill="none"/>
+    {/* spark */}
+    <g transform="translate(206 30)">
+      <polygon points="0,-10 3,-2 10,-2 4,2 6,10 0,4 -6,10 -4,2 -10,-2 -3,-2" fill="#facc15"/>
+    </g>
+    {/* clouds */}
+    <g fill="#fff" opacity=".85">
+      <ellipse cx="50" cy="22" rx="18" ry="7"/><ellipse cx="66" cy="18" rx="12" ry="6"/>
+      <ellipse cx="240" cy="16" rx="14" ry="6"/><ellipse cx="252" cy="13" rx="10" ry="5"/>
+    </g>
+  </svg>
+}
+
 function ConfirmView({ digits, ru, onDigits, onRu, onConfirm, onCancel }: {
   digits: string; ru: 'U' | 'R';
   onDigits: (d: string) => void; onRu: (r: 'U' | 'R') => void;
@@ -873,7 +939,7 @@ function BillView({ saved, bills, appliances, meterName, onBack }: {
         <span className="stat-lb">{S.dueDate}</span></div>
     </div>
     {bill.payable_after_due_pkr != null &&
-      <div className="bignum"><span className="bignum-label">{S.afterDueLabel}</span><span className="bignum-value warn-val">{money(bill.payable_after_due_pkr)}</span></div>}
+      <p className="due-strip"><span>{S.afterDueLabel}</span><strong dir="ltr">{money(bill.payable_after_due_pkr)}</strong></p>}
     {forecast && <p className="forecast-strip">⚠️ {S.forecast(forecast[0], forecast[1])}</p>}
 
     {(() => {
@@ -1844,7 +1910,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
     <p className="tip-how">{S.tipHow}</p>
     <div className="tip-list">
       {priced.map(({ tip, from, rs }, i) => <div key={tip.id} className="tip-row">
-        <span className={`tip-ic tic-${i % 4}`} aria-hidden="true">{tip.savingRs != null && tip.savingUnits == null ? '⏰' : '💡'}</span>
+        <span className={`tip-ic tic-check tic-${i % 4}`} aria-hidden="true">✓</span>
         <div className="tip-body">
           <p className="tip-text">{tip.text}</p>
           <p className="hint">{from?.name && from.watts != null
