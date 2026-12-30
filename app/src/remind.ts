@@ -49,8 +49,9 @@ export async function scheduleDueReminders(bill: SavedBill): Promise<void> {
     }
     const now = Date.now()
     const dayBefore = new Date(due.getTime() - 86400_000)
-    const en = getLang() === 'en'
-    const title = en ? 'Bijli Sathi' : 'بجلی ساتھی'
+    const l = getLang()
+    const en = l === 'en'
+    const title = en ? 'Bijli Sathi' : l === 'ps' ? 'بجلي ساتي' : 'بجلی ساتھی'
     const amt = amount.toLocaleString('en-PK')
     const notes = []
     // Mid-cycle nudge (FR-10.1) — ~15 days after the meter was read, prompt a
@@ -62,6 +63,7 @@ export async function scheduleDueReminders(bill: SavedBill): Promise<void> {
       notes.push({
         id: notifId(bill, 2), title,
         body: en ? 'Mid-month check — send a meter reading to see your bill so far'
+          : l === 'ps' ? 'د مياشتې منځ ده — د ميټر ريډنګ ورکړه او تر اوسه بیل وګوره'
           : 'مہینے کا وسط ہے — میٹر ریڈنگ درج کر کے اب تک کا بل دیکھیے',
         schedule: { at: midCycle },
       })
@@ -69,14 +71,18 @@ export async function scheduleDueReminders(bill: SavedBill): Promise<void> {
     if (dayBefore.getTime() > now) {
       notes.push({
         id: notifId(bill, 0), title,
-        body: en ? `Your bill is due tomorrow — ${amt} rupees` : `کل آپ کے بل کی آخری تاریخ ہے — ${amt} روپے`,
+        body: en ? `Your bill is due tomorrow — ${amt} rupees`
+          : l === 'ps' ? `سبا ستاسو د بیل وروستۍ نېټه ده — ${amt} روپۍ`
+          : `کل آپ کے بل کی آخری تاریخ ہے — ${amt} روپے`,
         schedule: { at: dayBefore },
       })
     }
     if (due.getTime() > now) {
       notes.push({
         id: notifId(bill, 1), title,
-        body: en ? `Bill due today — pay ${amt} rupees` : `آج بل کی آخری تاریخ ہے — ${amt} روپے ادا کریں`,
+        body: en ? `Bill due today — pay ${amt} rupees`
+          : l === 'ps' ? `نن د بیل وروستۍ نېټه ده — ${amt} روپۍ وادا کړه`
+          : `آج بل کی آخری تاریخ ہے — ${amt} روپے ادا کریں`,
         schedule: { at: due },
       })
     }

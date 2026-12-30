@@ -46,7 +46,7 @@ export function App() {
   const previewVoice = useCallback(async (v: string) => {
     previewAudio.current?.pause()
     setPreviewing(v)
-    const blob = await ttsAudio(S.voiceSample, getLang() === 'en' ? 'en' : 'ur', v)
+    const blob = await ttsAudio(S.voiceSample, getLang(), v)
     if (!blob) { setPreviewing(null); return }
     const audio = new Audio(URL.createObjectURL(blob))
     audio.onended = () => { URL.revokeObjectURL(audio.src); if (previewAudio.current === audio) previewAudio.current = null; setPreviewing(null) }
@@ -115,7 +115,7 @@ export function App() {
   const toggleMic = useCallback(() => {
     if (listening) { session.current?.stop(); setListening(false); return }
     if (!speechSupported) { setStage({ name: 'error', message: S.noSpeech }); return }
-    const s = listen(getLang() === 'en' ? 'en' : 'ur', setPartial,
+    const s = listen(getLang(), setPartial,
       'The speaker reads a 14-digit electricity bill reference number in Urdu or English, digit by digit or as groups.',
       22_000)
     session.current = s
@@ -239,8 +239,9 @@ export function App() {
         <h1>{S.appName}</h1>
         <p className="tagline">{S.tagline}</p>
       </div>
-      <button type="button" className="lang-pill" onClick={() => setLang(lang === 'ur' ? 'en' : 'ur')}>
-        {lang === 'ur' ? 'EN' : 'اردو'}</button>
+      <button type="button" className="lang-pill" onClick={() =>
+        setLang(lang === 'ur' ? 'en' : lang === 'en' ? 'ps' : 'ur')}>
+        {lang === 'ur' ? 'EN' : lang === 'en' ? 'پښتو' : 'اردو'}</button>
       <button type="button" className="gear" aria-label={S.menu} onClick={() => setMenuOpen(true)}>☰</button>
       {wakeNote && <p className="wake">{S.waking}</p>}
     </header>
@@ -402,6 +403,8 @@ export function App() {
               onClick={() => setLang('ur')}>اردو</button>
             <button type="button" className={lang === 'en' ? 'is-on' : ''}
               onClick={() => setLang('en')}>English</button>
+            <button type="button" className={lang === 'ps' ? 'is-on' : ''}
+              onClick={() => setLang('ps')}>پښتو</button>
           </div>
         </div>
         <div className="sheet-row">
@@ -426,7 +429,7 @@ export function App() {
                 onClick={() => pickVoice(v)}>{v}</button>
             </div>)}
             {voice && <button type="button" className="voice-name voice-reset"
-              onClick={() => pickVoice(null)}>nova ({getLang() === 'en' ? 'default' : 'ڈیفالٹ'})</button>}
+              onClick={() => pickVoice(null)}>nova ({getLang() === 'en' ? 'default' : getLang() === 'ps' ? 'ډیفالټ' : 'ڈیفالٹ'})</button>}
           </div>
         </div>
         <button type="button" className="menu-item"
@@ -470,7 +473,7 @@ function ConfirmView({ digits, ru, onDigits, onRu, onConfirm, onCancel }: {
     if (!speechSupported) return
     // No example words in the prompt — on silence whisper echoes the prompt
     // itself, which once turned "haan" into a phantom confirmation.
-    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
+    const s = listen(getLang(), () => {},
       'The speaker confirms or corrects a reference number in Urdu or English.',
       20_000)
     session.current = s
@@ -747,19 +750,20 @@ function SoFarSection({ saved, mine }: { saved: SavedBill; mine: Appliance[] }) 
  *  + the biggest eater, so the family sees the whole picture, not just a
  *  number. navigator.share where present, else copy. */
 async function shareBill(saved: SavedBill, meterName: string | null, mine: Appliance[], onCopied: () => void) {
-  const en = getLang() === 'en'
+  const l = getLang()
+  const t = (ur: string, e: string, ps: string) => l === 'en' ? e : l === 'ps' ? ps : ur
   const top = mine.filter((a) => a.watts != null)
     .sort((x, y) => applianceKwh(y) - applianceKwh(x))[0]
   const est = Math.round(mine.reduce((s, a) => s + applianceKwh(a), 0))
   const lines = [
-    `${discoName(saved.disco)} ${en ? 'bill' : 'بل'} — ${saved.bill.month ?? ''}`,
-    meterName ? `${en ? 'Name' : 'نام'}: ${meterName}` : null,
+    `${discoName(saved.disco)} ${t('بل', 'bill', 'بیل')} — ${saved.bill.month ?? ''}`,
+    meterName ? `${t('نام', 'Name', 'نوم')}: ${meterName}` : null,
     `Ref: ${saved.refNumber}`,
-    `${en ? 'Amount' : 'رقم'}: ${moneyFmt(saved.bill.amount_due_pkr)}`,
-    `${en ? 'Units' : 'یونٹس'}: ${saved.bill.units_kwh ?? '—'}`,
-    `${en ? 'Due' : 'آخری تاریخ'}: ${saved.bill.due_date ?? '—'}`,
-    est > 0 ? `${en ? 'Appliances est' : 'آلات کا اندازہ'}: ~${est} ${en ? 'units/mo' : 'یونٹ/مہینہ'}` : null,
-    top ? `${en ? 'Biggest eater' : 'سب سے بڑا خرچ'}: ${top.name} (~${applianceKwh(top)} ${en ? 'units/mo' : 'یونٹ/مہینہ'})` : null,
+    `${t('رقم', 'Amount', 'رقم')}: ${moneyFmt(saved.bill.amount_due_pkr)}`,
+    `${t('یونٹس', 'Units', 'یونټونه')}: ${saved.bill.units_kwh ?? '—'}`,
+    `${t('آخری تاریخ', 'Due', 'وروستۍ نېټه')}: ${saved.bill.due_date ?? '—'}`,
+    est > 0 ? `${t('آلات کا اندازہ', 'Appliances est', 'د وسايلو اټکل')}: ~${est} ${t('یونٹ/مہینہ', 'units/mo', 'یونټ/میاشت')}` : null,
+    top ? `${t('سب سے بڑا خرچ', 'Biggest eater', 'تر ټولو لوی لګښت')}: ${top.name} (~${applianceKwh(top)} ${t('یونٹ/مہینہ', 'units/mo', 'یونټ/میاشت')})` : null,
     `— Bijli Sathi`,
   ].filter(Boolean).join('\n')
   try {
@@ -834,7 +838,7 @@ function BillView({ saved, bills, appliances, meterName, onBack }: {
   const toggleAskMic = useCallback(() => {
     if (hearing) { askSession.current?.stop(); setHearing(false); return }
     if (!speechSupported || asking) return
-    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
+    const s = listen(getLang(), () => {},
       'The customer asks a short question about their electricity bill in Urdu or English.',
       10_000)
     askSession.current = s
@@ -1018,7 +1022,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
     if (!speechSupported) { setErr(S.noSpeech); return }
     // Generic prompt — an appliance example here made whisper "hear" those
     // very items out of silence (the phantom 2-fan-1-fridge bug).
-    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
+    const s = listen(getLang(), () => {},
       'The speaker lists home electric appliances in Urdu, roman Urdu or English.',
       25_000)
     session.current = s
@@ -1146,7 +1150,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
   const hoursMic = useCallback(() => {
     if (hearing) { session.current?.stop(); setHearing(false); return }
     if (!speechSupported) return
-    const s = listen(getLang() === 'en' ? 'en' : 'ur', () => {},
+    const s = listen(getLang(), () => {},
       'The speaker says how long an appliance runs — hours, minutes, or times per week.',
       10_000)
     session.current = s
@@ -1375,7 +1379,7 @@ function RoomScanner({ onDone, onCancel }: {
   const keyOf = (name: string) => canonicalEn(name) ?? name.trim().toLowerCase()
   const displayOf = (name: string) => {
     const cat = matchCatalog(name)
-    return getLang() === 'en' ? (canonicalEn(name) ?? name) : (cat?.ur ?? name)
+    return getLang() === 'en' ? (canonicalEn(name) ?? name) : (cat?.ps ?? cat?.ur ?? name)
   }
   const combined = (): ParsedAppliance[] => {
     const m = new Map<string, ParsedAppliance>()
@@ -1570,7 +1574,7 @@ function WhatIfCard({ bills, activeKey, meterRef, appliances, update }: {
     const a: Appliance = {
       id: applianceId(), refNumber: meterRef,
       en: entry ? sel : 'custom',
-      name: entry ? (getLang() === 'en' ? sel : entry.ur) : sel,
+      name: entry ? (getLang() === 'en' ? sel : entry.ps ?? entry.ur) : sel,
       qty: 1, watts: w, wattSource: sel === '__custom' ? 'user' : 'typical',
       hoursPerDay: Math.min(24, h * (freq === 'week' ? 1 / 7 : 1)), cycling: entry?.cycling ?? false, duty: entry?.duty,
       usage: A.usageOf(v, unit, freq === 'week'),
@@ -1584,7 +1588,7 @@ function WhatIfCard({ bills, activeKey, meterRef, appliances, update }: {
     <p className="hint">{S.whatIfPick}</p>
     <select className="whatif-sel" value={sel} onChange={(e) => pick(e.currentTarget.value)}>
       {keys.map((k) => <option key={k} value={k}>
-        {getLang() === 'en' ? k : CATALOG[k].ur} — {CATALOG[k].watts}W</option>)}
+        {getLang() === 'en' ? k : CATALOG[k].ps ?? CATALOG[k].ur} — {CATALOG[k].watts}W</option>)}
       <option value="__custom">{S.whatIfCustom}</option>
     </select>
     <div className="whatif-row">
@@ -1775,9 +1779,9 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
       <span className="tip-hero-lb">🏆 {S.topTip}</span>
       <strong className="tip-hero-name">{hero.from?.name ?? top?.name ?? ''}</strong>
       {hero.from?.watts != null && <span className="tip-hero-u" dir="ltr">
-        ~{applianceKwh(hero.from)} {S.units}/{getLang() === 'en' ? 'mo' : 'مہینہ'}</span>}
+        ~{applianceKwh(hero.from)} {S.units}/{getLang() === 'en' ? 'mo' : getLang() === 'ps' ? 'میاشت' : 'مہینہ'}</span>}
       {hero.rs > 0 && <span className="tip-hero-rs" dir="ltr">
-        ≈ Rs {Math.round(hero.rs).toLocaleString('en-PK')}/{getLang() === 'en' ? 'mo' : 'مہینہ'}</span>}
+        ≈ Rs {Math.round(hero.rs).toLocaleString('en-PK')}/{getLang() === 'en' ? 'mo' : getLang() === 'ps' ? 'میاشت' : 'مہینہ'}</span>}
       <small className="tip-hero-why" dir="auto">{hero.tip.text}</small>
     </div>}
     {totalRs != null && <div className="faida-card">
@@ -1824,7 +1828,7 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
       </div>
     })()}
     {top && !hero?.from && <p className="hint"><strong>{TP.biggest(top.name, applianceKwh(top))}</strong></p>}
-    {peak && <p className="hint">{TP.peakNote(getLang() === 'en' ? peak.en : peak.ur, peak.delta)}</p>}
+    {peak && <p className="hint">{TP.peakNote(getLang() === 'en' ? peak.en : getLang() === 'ps' ? peak.ps : peak.ur, peak.delta)}</p>}
     {peak?.delta != null && (() => {
       // TOU planner (FR-9.2) — every time-flexible appliance with its priced
       // off-peak saving, so the user can plan the whole week at a glance.

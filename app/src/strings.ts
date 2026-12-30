@@ -1,6 +1,7 @@
-/** All customer-facing text, Urdu and English — the toggle swaps the whole set
- *  at once (ES module live bindings), and speech helpers read getLang(). */
-export type Lang = 'ur' | 'en'
+/** All customer-facing text — Urdu, English and Pashto. The toggle swaps the
+ *  whole set at once (ES module live bindings), and speech helpers read
+ *  getLang(). */
+export type Lang = 'ur' | 'en' | 'ps'
 
 let _lang: Lang = 'ur'
 export const getLang = () => _lang
@@ -357,6 +358,182 @@ const S_EN: typeof S_UR = {
   greet: 'Assalam-o-Alaikum! Welcome to Bijli Sathi — choose your electricity company and speak the 14-digit reference number on your bill',
 }
 
+const S_PS: typeof S_UR = {
+  appName: 'بجلي ساتي',
+  tagline: 'خپله برق پوه شه — خبرې وکړه، ليکنه مه کوه',
+  greeting: 'سلام عليکم!',
+  micCta: 'خپله حواله شمېره وواie',
+  micHint: 'مائيک ته ټک ورکړه او په بیل لیکلې 14 عددي شمېره ولوله',
+  orType: 'يا شمېره دلته وليکه',
+  typePlaceholder: '09 14631 0750806',
+  listening: 'اورېدل کوم… خبرې وکړه',
+  listeningHint: 'چې بشپړه شوه مائيک بيا ټک ورکړه',
+  stop: 'ودرېږه',
+  youSaid: 'ته ووېل:',
+  isThisRight: 'آيا دا شمېره سمه ده؟',
+  confirmFetch: 'سمه ده — بیل راوړه',
+  sayAgain: 'نه — بيا به وايم',
+  edit: 'شمېره سمه کړه',
+  ruralUrban: 'د بیل په آخر کې:',
+  fetching: 'ستاسو بیل لټول کېږي…',
+  fetchingHint: 'په لومړي ځل څو ثانيې وخت واخلي',
+  yourBill: 'ستاسو بیل',
+  amount: 'رقم',
+  dueDate: 'وروستۍ نېټه',
+  units: 'یونټونه',
+  rupees: 'روپۍ',
+  afterDue: (amount: string, date: string) => `د ${date} وروسته تادیې ${amount} روپۍ`,
+  vsLast: (diff: string) => `له تېر بیل سره ${diff}`,
+  newBill: 'نوی بیل وګوره',
+  myBills: 'زما بیلونه',
+  speakAgain: 'بيا وواie',
+  back: 'بېرته',
+  noSpeech: 'مائيک کار ونه کړ — شمېره وليکه',
+  tryAgain: 'بيا هڅه وکړه',
+  errors: {
+    invalid_reference: 'شمېره سمه نه ده — په بیل لیکلې 14 عددي حواله شمېره وواie',
+    invalid_reference_typed: 'شمېره سمه نه ده — 14 عددې ته اړتیا ده',
+    reference_not_found: 'دا شمېره ونه موندل شوه — له بیل سره يې وکتاie او بيا وواie',
+    portal_unavailable: 'اوس مهال بیل نه ترلاسه کېږي — انټرنېټ وګوره او وروسته هڅه وکړه',
+    verification_required: 'د برق شرکت وېبپاڼه پخلی غواړي — وروسته هڅه وکړه',
+    lookup_disabled: 'آن لائن بیل اوس مهال شته نه دی',
+    lookup_limit: 'ډېرې هڅې وشوې — وروسته وکړه',
+    fetch_limit: 'ډېر بیلونه غوښتل شول — وروسته وکړه',
+    extraction_failed: 'بیل وموندل شو خو لوستل يې ونشو — بيا هڅه وکړه',
+    photo_type: 'د بیل انځور JPG، PNG يا PDF کې وروليږه',
+    photo_empty: 'فايل خالي ده — انځور بيا واخله',
+    photo_too_big: 'انځور ډېر لوی دی — واړه انځور وروليږه',
+    offline: 'انټرنېټ نه چليږي — کنکشن وګوره',
+    generic: 'کومه ستونزه رامنځته شوه — بيا هڅه وکړه',
+  } as Record<string, string>,
+  noDigits: 'شمېره ونه اورېدل شوه — په بیل لیکلې حواله شمېره وواie يا وليکه',
+  micErrors: {
+    denied: 'د مائيک اجازه ونه موندل شوه — Settings → Apps → Bijli Sathi → Permissions کې مائيک خلاص کړه',
+    'no-mic': 'مائيک کار ونه کړ — لاندې شمېره وليکه',
+    offline: 'انټرنېټ نه چليږي — کنکشن وګوره يا شمېره وليکه',
+    'heard-nothing': 'هېڅ ونه اورېدل شول — مائيک ته نژدې خبرې وکړه',
+  } as Record<string, string>,
+  refUpdated: 'شرکت شمېره بدله کړه — نوې شمېره:',
+  savedOffline: 'ساتل شوی بیل — بې له انټرنېټ هم ليدلې شي',
+  forecast: (lo: number, hi: number) =>
+    `د راتلونکي بیل اټکل: ${lo.toLocaleString('en-PK')} – ${hi.toLocaleString('en-PK')} روپۍ — يوازې اټکل دی، له اصل بیل بېل کېدی شي`,
+  customerName: 'نوم',
+  afterDueLabel: 'له نېټې وروسته',
+  askCta: 'د بیل په اړه وپوښته',
+  askThinking: 'ځواب سوچ کوم…',
+  askHint: 'لنډيز: "بیل څومره دی؟"، "وروستۍ نېټه کله ده؟"، "یونټونه څو دي؟"',
+  askNone: 'لومړی بیل وخليه — بيا په اړه يې پوښتنه کوalley شي',
+  fieldUnreadable: 'په روښانه نه لوستل کېږي',
+  fieldMissing: 'په بیل لیکل شوی نه دی',
+  slabsTitle: 'ستاسو یونټونه په کومو سلبونو وېشل شوي',
+  slabYouHere: '← ستاسو بیل دلته پای ته ورسېد',
+  slabNext: (slab: string, rate: number) => `له دې وروسته هر یونټ ${rate} روپۍ (${slab})`,
+  slabNote: 'يوازې د برق چارجونه — FPA او ټکس په کې شامل نه دي',
+  slabNoRates: 'د دې بیل لپاره رسمي ريټ ونه موندل شو — زوړ بیل يا زوړ خوندي ډيټا',
+  verifyOk: 'د بیل برق چارجونه له رسمي سلب ريټ سره سمون لري ✓',
+  verifyDiff: (diff: number) => `چاپ شوي برق چارجونه له سلب حساب ~${Math.abs(diff).toLocaleString('en-PK')} روپۍ ${diff > 0 ? 'ډېر' : 'کم'} دي — فکسډ چارج يا د ريډنګ توپير کېدی شي؛ د شکايت نه مخکې له دفتره وپوښته`,
+  compareTitle: 'له تېرو مياشتو سره پرتله',
+  compareMore: (pct: number) => `${pct}% ډېر`,
+  compareLess: (pct: number) => `${pct}% کم`,
+  verdictUnitsUp: (pct: number) => `پايله: یونټونه ${pct}% ډېر شول — استعمال زيات شو (موسم يا نوی وسيله؟)`,
+  verdictRateUp: (pct: number) => `پايله: رقم له یونټونو ډېره لويه شوه — د ريټ/ټکس اغېز ~${pct}%`,
+  verdictDown: (pct: number) => `پايله: یونټونه ${pct}% کم شول — سپما روانه ده ✓`,
+  verdictSame: 'پايله: نږدې همدا لکه تېره مياشت',
+  metersTitle: 'د دې مياشتې ميټرونه',
+  metersLine: (name: string, amount: string) => `${name} — ${amount}`,
+  sofarTitle: 'تر اوسه بیل',
+  sofarHint: 'په ميټر لیکلې اوسنۍ ريډنګ وليکه — تر مياشت پای پورې اټکل به درځي',
+  sofarPlaceholder: 'اوسنۍ ريډنګ (لکه په ميټر لیکلې)',
+  sofarGo: 'اټکل وکړه',
+  sofarResult: (consumed: number, days: number, units: number) =>
+    `په ${days} ورځو کې ${consumed} یونټونه شول — په دې چټکتيا تر مياشت پای ~${units} یونټونه`,
+  sofarMoney: (pkr: number) => `د دې بیل اوسط ريټ له مخې ~${pkr.toLocaleString('en-PK')} روپۍ`,
+  sofarBad: 'ريډنګ بايد له تېر بیل ريډنګ ډېره وي',
+  sofarNoDate: 'د دې بیل ريډنګ نېټه ونه موندل شوه — ورځې نشو شمېرلې',
+  sofarStale: 'دا بیل له يو کال ډېر زوړ دی — لومړی تازه بیل راوړه',
+  sofarLast: (r: number) => `تېره بیل شوې ريډنګ ${r.toLocaleString('en-PK')} وه`,
+  sofarCalib: (meter: number, est: number) =>
+    `د ميټر چټکتيا ~${meter} یونټ/ورځ — د وسايلو اټکل ~${est} یونټ/ورځ`,
+  sofarCalibHint: 'لوی توپير وي نو ساعتونه يا د وسايلو لړلیک سم کړه — پاتې یونټونه د نه ليکل شوو وسايلو کېدی شي',
+  shareBill: 'بیل شریک کړه',
+  shareCopied: 'لنډيز کاپي شو — هر چېرته يې ورو هم وروليږه',
+  budgetTitle: 'میاشتنی هدف',
+  budgetTarget: (t: number) => `هدف: ${t.toLocaleString('en-PK')} روپۍ`,
+  budgetSet: 'د دې مياشتې د بیل هدف — په روپیو (لنډيز 5000)',
+  budgetOver: (est: number, diff: number) => `اټکل ~${est.toLocaleString('en-PK')} روپۍ — له هدف ~${diff.toLocaleString('en-PK')} ډېر`,
+  budgetUnder: (est: number, target: number) => `اټکل ~${est.toLocaleString('en-PK')} روپۍ — د ${target.toLocaleString('en-PK')} روپۍ هدف دننه دی ✓`,
+  budgetPlan: 'هدف ته د رسېدو لار:',
+  budgetCut: (name: string, hrs: number, rs: number) =>
+    `${name} هره ورځ ${hrs} ساعتونه کم وګرځوه → ~${rs.toLocaleString('en-PK')} روپۍ کم`,
+  budgetRest: (rs: number) =>
+    `+ ~${rs.toLocaleString('en-PK')} روپۍ نور — پاتې وسايل هم کم چلول دي`,
+  budgetClear: 'هدف لرې کړه',
+  voiceLabel: 'غږ',
+  voicePick: 'واوره او خپل خوښ غږ وټاکه',
+  voiceSample: 'سلام عليکم! زه بجلي ساتي يم — د بیل او برقي وسايلو د مرستې لپاره حاضر يم.',
+  voicePlaying: 'اورېدل کېږي…',
+  whatIfTitle: 'که نو څه؟',
+  whatIfPick: 'وسيله وټاکه يا خپل واټ وليکه',
+  whatIfCustom: 'بله شې (خپل واټ)',
+  whatIfHours: 'څومره وخت',
+  whatIfWatts: 'واټ',
+  whatIfResult: (u: number, rs: number | null) =>
+    `~${u} یونټ/میاشت${rs != null ? ` ≈ ${rs.toLocaleString('en-PK')} روپۍ` : ''}`,
+  whatIfRate: 'ستاسو د بیل له اوسط ريټ — يوازې اټکل',
+  whatIfPer: 'في',
+  whatIfPerDay: 'ورځ',
+  whatIfPerWeek: 'اونۍ',
+  whatIfUnitH: 'ساعتونه',
+  whatIfUnitMin: 'دقيقة',
+  whatIfAdd: 'لړليک کې ورزیاته کړه',
+  whatIfAdded: 'د وسايلو لړليک کې ورزیاته شوه ✓',
+  heroTitle: 'ستاسو د برق ملګری',
+  heroSub: 'او ستاسو بجټ لپاره غوره مشورې',
+  lastBill: 'د تېر بیل لنډيز',
+  homeTab: 'کور',
+  viewBill: 'بشپړ بیل وګوره ←',
+  quickTips: 'د سپما مشورې',
+  quickAppliances: 'زما وسايل',
+  quickPhoto: 'د بیل انځور',
+  quickAsk: 'پوښتنه وکړه',
+  infoOk: 'معلومات ترلاسه شول',
+  historyTitle: 'د تېرو مياشتو ريکارډ',
+  topTip: 'تر ټولو لویه سپما',
+  tipHow: 'د سپما غوره لارې',
+  photoCta: '📷 له بیل انځوره ولوله',
+  photoHint: 'داسې بیل لپاره چې آن لائن نه وي — JPG، PNG يا PDF',
+  photoWait: 'انځور لوستل کېږي — يوه دقيقة وخت واخلي…',
+  photoNoRef: 'له انځوره شمېره ونه موندل شوه — بیل بېل خوندي شو',
+  nickPlaceholder: 'نوم وليکه — لکه: کور، دوکان',
+  nickSave: '✓',
+  photoBill: '📷 انځوري بیل',
+  delBill: 'لرې کړه',
+  delConfirm: 'دا بیل لرې کړې؟',
+  discoLabel: 'ستاسو د برق شرکت',
+  settings: 'تنظیمات',
+  language: 'ژبه',
+  yourId: 'ستاسو پېژندل',
+  waking: 'سرور راپاڅېږي — يوه دقیقه…',
+  menu: 'مينو',
+  theme: 'تھیم',
+  themeDark: 'تياره',
+  themeLight: 'روښانه',
+  guide: 'دا اېپ څنګه کار کوي؟',
+  guideTitle: 'بجلي ساتي — لارښود',
+  guideIntro: 'دا اېپ ستاسو د برق بیل په غږ وايي — لوستل او لیکل اړین نه دي. بس مائيک ته ټک ورکړه او خبرې وکړه.',
+  guideSteps: [
+    'خپله د برق شرکت وټاکه — له پورته لړليک څخه (IESCO، LESCO، PESCO)',
+    'لوی 🎙 بټن ته ټک ورکړه او د بیل په چپه اړخ لیکلې 14 عددي حواله شمېره وواie',
+    'که شمېره سمه وي "هو" وواie — بيا په انځور لیکلی کوډ وواie يا وليکه',
+    'ستاسو بیل به راشي — رقم، وروستۍ نېټه، یونټونه ټول به په غږ ووايي',
+    'د بیل په اړه پوښتنه؟ 🎙 ته ټک ورکړه — "بیل څومره دی؟"، "نېټه تېره شوې؟"',
+    'که بیل آن لائن نه وي 📷 بټن سره د بیل انځور وروليږه — اېپ پخپله يې لوي',
+    '"وسايل" کې پنکې، يخچال، اې سي وليکه — "مشورو" کې د برق سپما لارې به ومومې',
+  ],
+  close: 'بنده کړه',
+  greet: 'سلام عليکم! بجلي ساتي ته ښه راغلې — خپله د برق شرکت وټاکه او د بیل 14 عددي حواله شمېره وواie',
+}
+
 const EX_UR = {
   title: 'بل سمجھیے — ہر چیز کا مطلب',
   speak: 'بول کر سنائیے',
@@ -365,6 +542,11 @@ const EX_UR = {
 const EX_EN: typeof EX_UR = {
   title: 'Understand the bill — every line explained',
   speak: 'Speak it',
+}
+
+const EX_PS: typeof EX_UR = {
+  title: 'بیل وپوهه — د هرې کرښې مانا',
+  speak: 'په غږ وواie',
 }
 
 const C_UR = {
@@ -383,8 +565,17 @@ const C_EN: typeof C_UR = {
   submit: 'Send',
 }
 
+const C_PS: typeof C_UR = {
+  title: 'په انځور لیکلی کوډ وواie',
+  hint: 'شرکت پخلی غواړي — د انځور توري وواie يا وليکه',
+  placeholder: 'کوډ وليکه',
+  wrong: 'کوډ ونه منل شو — نوی کوډ راغی، بيا وواie',
+  submit: 'وليږه',
+}
+
 const TABS_UR = { bill: 'بل', appliances: 'آلات', tips: 'مشورے' }
 const TABS_EN: typeof TABS_UR = { bill: 'Bill', appliances: 'Appliances', tips: 'Tips' }
+const TABS_PS: typeof TABS_UR = { bill: 'بیل', appliances: 'وسايل', tips: 'مشورې' }
 
 const TP_UR = {
   title: 'بچت کے مشورے',
@@ -448,6 +639,38 @@ const TP_EN: typeof TP_UR = {
   seasonSummer: '☀️ Summer season — the AC/cooler makes most of the units; keep it at 26°',
   seasonWinter: '❄️ Winter season — heaters and geysers are the big spend; keep them medium',
   seasonMild: '🌤️ Mild season — light and fan habits make the real difference',
+}
+
+const TP_PS: typeof TP_UR = {
+  title: 'د سپما مشورې',
+  forMeter: (ref: string) => `د ${ref} وسايلو له مخې`,
+  biggest: (name: string, kwh: number) => `تر ټولو ډېر یونټونه: ${name} — ~${kwh} یونټ/میاشت`,
+  saving: (n: number) => `نږدې ${n} یونټ/میاشت سپمولې شي`,
+  savingRs: (u: number, rs: number) => `~${u} یونټ ≈ ${rs.toLocaleString('en-PK')} روپۍ/میاشت`,
+  faida: (rs: number) => `💰 ګټه: ~${rs.toLocaleString('en-PK')} روپۍ/میاشت سپمولې شي`,
+  nextBill: (from: number, to: number) => `راتلونکی بیل ${from.toLocaleString('en-PK')} → نږدې ${to.toLocaleString('en-PK')} روپۍ کېدی شي`,
+  faidaFrom: (name: string, rs: number) => `له ${name} ~${rs.toLocaleString('en-PK')} روپۍ`,
+  faidaRest: (rs: number) => `او له نورو واړو سپمو ~${rs.toLocaleString('en-PK')} روپۍ`,
+  faidaHow: 'دا رقم له لاندې ټولو مشورو راټوله کېږي — هره مشوره خپله برخه ښيي',
+  rateNote: 'ستاسو د بیل اوسط فی یونټ بيې له مخې — اټکل شوې سپما ده',
+  marginNote: 'سپما ستاسو د تر ټولو ګران سلب له بيې ده — کوم یونټ چې سپمېږي همدا تر ټولو ګران دی',
+  usesUnits: (name: string, kwh: number) => `${name}: ~${kwh} یونټ/میاشت`,
+  peakNote: (w: string, d: number | null) =>
+    `⏰ د ورځې پیک وخت دا مهال: ${w} — په دې وخت هر یونټ ${d != null ? `~${d} روپۍ` : 'ډېر'} ګران وي`,
+  peakSave: (rs: number) => `وخت بدلولو سره راتلونکي بیل ته ~${rs.toLocaleString('en-PK')} روپۍ تر بريده`,
+  noSavingEstimate: 'څومره به سپما وي اټکل نشو کولی',
+  noAppliances: 'لومړی "وسايل" ټب کې وسايل وښيه — بيا به ستاسو مشورې جوړې شي',
+  noBill: 'لومړی خپل بیل راوړه — مشورې د همدې شمېرې د وسايلو باندې وي',
+  planTitle: 'د کمولو پلان — هره ورځ دومره کم وګرځوه:',
+  planRow: (name: string, cut: number, units: number) =>
+    `${name} هره ورځ ${cut >= 1 ? `${cut} ساعتونه` : `${Math.round(cut * 60)} دقیقې`} کم → ~${units} یونټ/میاشت`,
+  planTotal: (rs: number) => `ټوله برخه راځي: ~${rs.toLocaleString('en-PK')} روپۍ/میاشت`,
+  touPlanTitle: 'د پیک پلان — وخت بدل کړه، یونټ همدا، بيه کمه',
+  touPlanRow: (name: string, rs: number) =>
+    `${name} له پیک وخته بهر وګرځوه → ~${rs.toLocaleString('en-PK')} روپۍ/میاشت سپما`,
+  seasonSummer: '☀️ د اوړي موسم — اې سي/کولر تر ټولو ډېر یونټونه جوړوي؛ تودوخه 26 وساته',
+  seasonWinter: '❄️ د ژمي موسم — هیټر/ګیزر تر ټولو لوی لګښت دی؛ منځوی تودوخه وساته',
+  seasonMild: '🌤️ معتدل موسم — د رڼا او پنکو عادتونه اصل توپير جوړوي',
 }
 
 const A_UR = {
@@ -576,6 +799,69 @@ const A_EN: typeof A_UR = {
   itemLine: (qty: number, name: string) => `${qty} ${name}`,
 }
 
+const A_PS: typeof A_UR = {
+  title: 'ستاسو وسايل',
+  meterLabel: 'د کومې شمېرې وسايل؟',
+  needBillFirst: 'لومړی "بیل" ټب څخه خپل بیل راوړه — بيا د دې شمېرې وسايل وښيه',
+  empty: 'تر اوسه هېڅ وسيله نشته — مائيک ته ټک ورکړه او وواie',
+  noneForMeter: 'د دې شمېرې وسايل تر اوسه نشته — مائيک ته ټک ورکړه',
+  micCta: 'خپل وسايل وواie',
+  micHint: 'لنډيز: "دوه پنکې، يوه يخچال، ډېره ټنه اې سي"',
+  photoCta: '📷 له کوټې انځوره وسايل ولوله',
+  photoHint: 'د کوټې انځور واخله — اېپ پخپله وسايل شمېري',
+  specCta: '📷 د وسيلې يا سټيکر انځور — واټ ولوله',
+  specHint: 'نژدې انځور واخله — برانډ، ماډل او واټ پخپله لوي؛ که ونه موندل شي آن لائن يې لټوي',
+  srcSticker: (w: number) => `${w}W (له سټيکره)`,
+  srcWeb: (w: number, d: string) => `${w}W (آن لائن — ${d || 'سرچينه نامعلومه'})`,
+  srcCalc: (w: number) => `${w}W (وولټ × ايمپيره)`,
+  liveCta: '🎥 ژوندی سکين — کمره ښکاره کړه',
+  liveHint: 'په کوټه کې کمره ورو وګرځوه — نوې کوټې ته نه مخکې "بله کوټه" ټک ورکړه',
+  liveStop: 'شو — ښکاره کړه',
+  liveScanning: 'ګورم…',
+  liveNone: 'هېڅ وسيله ونه موندل شوه — کمره بيا وګرځوه يا په غږ يې وواie',
+  nextRoom: 'بله کوټه →',
+  roomDone: (n: number) => `کوټه ${n} بشپړه — بله کوټه ښکاره کړه`,
+  camDenied: 'د کمرې اجازه ونه موندل شوه — د انځور بټن وکاروه',
+  found: (name: string) => `${name} وموندل شو`,
+  foundMore: (name: string, qty: number) => `يوه بله ${name} — تر اوسه ${qty}`,
+  parsing: 'پوهېږم…',
+  heardTitle: 'ته ووېل — سم دي؟',
+  heardConfirm: 'سم دی — مخکې لاړ شه',
+  heardAgain: 'نه — بيا وايم',
+  noItems: 'هېڅ وسيله ونه اورېدل شوه — د وسايلو نومونه وواie',
+  hoursQ: (name: string) => `${name} څومره وخت چليږي؟`,
+  hoursHint: 'وواie يا وليکه — لنډيز "لس"، "شل دقیقې" يا "په اونۍ کې دوه ځله"',
+  hoursNext: 'بله',
+  hoursDontKnow: 'نه پوهېږم — معمول وساته',
+  hoursPlaceholder: 'څومره وخت',
+  hoursPrefilled: 'معمول اټکل له مخکې ډک دی — سم وي ✓ ته ټک ورکړه، نه نو بدل يې کړه',
+  variantQ: 'ډول يې وواie — واټ هماغه ټاکي:',
+  variantInv: 'انورټر',
+  variantDc: 'ډي سي',
+  variantNormal: 'عادي',
+  variantUnknown: 'نه پوهېږم',
+  editWatts: 'واټ',
+  rechecking: 'وروستي ځل په پاملرنې ګورم…',
+  unitH: 'ساعتونه',
+  unitMin: 'دقیقې',
+  perDay: 'هره ورځ',
+  perWeek: 'هري اونۍ',
+  usageOf: (v: number, unit: 'h' | 'min', weekly: boolean) =>
+    `${v} ${unit === 'min' ? 'دقیقې' : 'ساعتونه'}/${weekly ? 'اونۍ' : 'ورځ'}`,
+  typicalW: (w: number) => `${w}W (معمول)`,
+  userW: (w: number) => `${w}W (ستاسو)`,
+  unknownW: 'واټ نامعلوم — د یونټونو اټکل نه کېږي',
+  hours: (h: number) => h >= 1 ? `${h} ساعتونه/ورځ` : `${Math.round(h * 60)} دقیقې/ورځ`,
+  estUnits: (n: number) => `~${n} یونټ/میاشت`,
+  estRange: (lo: number, hi: number) => `~${lo}–${hi} یونټ/میاشت`,
+  remove: 'لرې کړه',
+  saved: 'خوندي شوه — اوس یونټونه وګوره',
+  count: (n: number) => `${n} وسايل`,
+  qtyOf: (q: number) => `شمېر ${q}`,
+  parseFailed: 'پوه ونشو — ورو بيا وواie',
+  itemLine: (qty: number, name: string) => `${qty} ${name}`,
+}
+
 const U_UR = {
   title: 'یونٹس کہاں گئے',
   billUnits: 'بل کے اصل یونٹس',
@@ -602,6 +888,20 @@ const U_EN: typeof U_UR = {
   cyclingNote: 'Fridges and ACs cycle on-off — their estimate is approximate',
   tooHigh: 'Appliance estimate exceeds the bill units — check hours or counts',
   estimateNote: 'This is an estimate, not part of the bill — the printed bill is the truth',
+}
+
+const U_PS: typeof U_UR = {
+  title: 'یونټونه چېرته لاړل',
+  billUnits: 'د بیل اصلي یونټونه',
+  estTotal: 'د وسايلو اټکل استعمال',
+  unexplained: 'تر اوسه پاتې یونټونه',
+  noBill: 'لومړی خپل بیل راوړه — بيا د یونټونو حساب به ښيي',
+  noAppliances: 'لومړی "وسايل" ټب کې وسايل وښيه — بيا به اټکل جوړ شي',
+  perItem: (name: string, qty: number, kwh: number | null) =>
+    kwh == null ? `${qty} × ${name} — اټکل نشته` : `${qty} × ${name} — ~${kwh} یونټ`,
+  cyclingNote: 'يخچال او اې سي چالو-بند کېږي — د هغه اټکل نږدې دی، له اصل کم يا ډېر کېدی شي',
+  tooHigh: 'د وسايلو اټکل د بیل له یونټونو ډېر دی — ساعتونه يا شمېر بيا وګوره',
+  estimateNote: 'دا اټکل دی، د بیل برخه نه ده — چاپ شوی بیل رښتيا ده',
 }
 
 const DISCOS_UR: { id: string; name: string }[] = [
@@ -632,6 +932,20 @@ const DISCOS_EN: { id: string; name: string }[] = [
   { id: 'tesco', name: 'TESCO — Tribal belt' },
 ]
 
+const DISCOS_PS: { id: string; name: string }[] = [
+  { id: 'iesco', name: 'IESCO — اسلام‌آباد' },
+  { id: 'lesco', name: 'LESCO — لاهور' },
+  { id: 'gepco', name: 'GEPCO — ګوجرانواله' },
+  { id: 'fesco', name: 'FESCO — فيصل‌آباد' },
+  { id: 'mepco', name: 'MEPCO — ملتان' },
+  { id: 'pesco', name: 'PESCO — پېښور' },
+  { id: 'hazeco', name: 'HAZECO — هزاره' },
+  { id: 'hesco', name: 'HESCO — حيدرآباد' },
+  { id: 'sepco', name: 'SEPCO — سکر' },
+  { id: 'qesco', name: 'QESCO — کوټه' },
+  { id: 'tesco', name: 'TESCO — قبايلي' },
+]
+
 // ---- live exports: applyLang() swaps every set at once (ESM live bindings) ----
 
 export let S = S_UR
@@ -645,15 +959,14 @@ export let DISCOS = DISCOS_UR
 
 export function applyLang(l: Lang): void {
   _lang = l
-  const en = l === 'en'
-  S = en ? S_EN : S_UR
-  EX = en ? EX_EN : EX_UR
-  C = en ? C_EN : C_UR
-  TABS = en ? TABS_EN : TABS_UR
-  TP = en ? TP_EN : TP_UR
-  A = en ? A_EN : A_UR
-  U = en ? U_EN : U_UR
-  DISCOS = en ? DISCOS_EN : DISCOS_UR
+  S = l === 'en' ? S_EN : l === 'ps' ? S_PS : S_UR
+  EX = l === 'en' ? EX_EN : l === 'ps' ? EX_PS : EX_UR
+  C = l === 'en' ? C_EN : l === 'ps' ? C_PS : C_UR
+  TABS = l === 'en' ? TABS_EN : l === 'ps' ? TABS_PS : TABS_UR
+  TP = l === 'en' ? TP_EN : l === 'ps' ? TP_PS : TP_UR
+  A = l === 'en' ? A_EN : l === 'ps' ? A_PS : A_UR
+  U = l === 'en' ? U_EN : l === 'ps' ? U_PS : U_UR
+  DISCOS = l === 'en' ? DISCOS_EN : l === 'ps' ? DISCOS_PS : DISCOS_UR
 }
 
 export function discoName(id: string | undefined): string {

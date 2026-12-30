@@ -7,6 +7,8 @@
  */
 export interface CatalogEntry {
   ur: string
+  /** Pashto display name — optional, falls back to `ur`. */
+  ps?: string
   watts: number
   cycling: boolean
   defaultHours: number
@@ -18,57 +20,57 @@ export interface CatalogEntry {
 }
 
 export const CATALOG: Record<string, CatalogEntry> = {
-  'ceiling fan':      { ur: 'پنکھا',            watts: 75,   cycling: false, defaultHours: 10, aliases: ['fan', 'pankha', 'پنکھا', 'ceeling fan'] },
+  'ceiling fan':      { ur: 'پنکھا', ps: 'پنکه',            watts: 75,   cycling: false, defaultHours: 10, aliases: ['fan', 'pankha', 'پنکھا', 'ceeling fan', 'پنکه', 'پنکهه'] },
   // Modern DC-motor fans draw a third of a regular fan — a real variant, not
   // a rounding difference, so it gets its own entry.
-  'dc fan':           { ur: 'پنکھا (ڈی سی)',     watts: 30,   cycling: false, defaultHours: 10, aliases: ['dc ceiling fan', 'dc pankha', 'ڈی سی پنکھا', 'dc fan'] },
-  'inverter fridge':  { ur: 'فریج (انورٹر)',     watts: 100,  cycling: true,  defaultHours: 10, duty: 0.3, aliases: ['inverter refrigerator', 'انورٹر فریج'] },
-  'pedestal fan':     { ur: 'اسٹینڈ پنکھا',      watts: 60,   cycling: false, defaultHours: 10, aliases: ['stand fan', 'bracket fan', 'table fan'] },
-  'exhaust fan':      { ur: 'ایگزاسٹ فین',       watts: 25,   cycling: false, defaultHours: 6,  aliases: ['exhaust'] },
-  'fridge':           { ur: 'فریج',             watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['refrigerator', 'frij', 'فریج', 'deep fridge'] },
-  'freezer':          { ur: 'فریزر',            watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['deep freezer'] },
-  'ac':               { ur: 'اے سی',            watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['air conditioner', 'ac', 'a.c', 'ایسی', 'split'] },
-  'ac 1 ton':         { ur: 'اے سی (ایک ٹن)',    watts: 1200, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1 ton ac', 'ek ton ac', 'ac 1 ton'] },
-  'ac 1.5 ton':       { ur: 'اے سی (ڈیڑھ ٹن)',   watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1.5 ton ac', 'dedh ton ac', 'ac 1.5 ton', 'ac 1.5-ton', 'sawa ton ac'] },
-  'ac 2 ton':         { ur: 'اے سی (دو ٹن)',     watts: 2400, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['2 ton ac', 'do ton ac', 'ac 2 ton'] },
+  'dc fan':           { ur: 'پنکھا (ڈی سی)', ps: 'پنکه (ډي سي)',     watts: 30,   cycling: false, defaultHours: 10, aliases: ['dc ceiling fan', 'dc pankha', 'ڈی سی پنکھا', 'dc fan'] },
+  'inverter fridge':  { ur: 'فریج (انورٹر)', ps: 'فريج (انورټر)',     watts: 100,  cycling: true,  defaultHours: 10, duty: 0.3, aliases: ['inverter refrigerator', 'انورٹر فریج'] },
+  'pedestal fan':     { ur: 'اسٹینڈ پنکھا', ps: 'سټينډ پنکه',      watts: 60,   cycling: false, defaultHours: 10, aliases: ['stand fan', 'bracket fan', 'table fan'] },
+  'exhaust fan':      { ur: 'ایگزاسٹ فین', ps: 'ايګزاسټ فین',       watts: 25,   cycling: false, defaultHours: 6,  aliases: ['exhaust'] },
+  'fridge':           { ur: 'فریج', ps: 'يخچال/فريج',             watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['refrigerator', 'frij', 'فریج', 'deep fridge', 'يخچال', 'یخچال'] },
+  'freezer':          { ur: 'فریزر', ps: 'فريزر',            watts: 150,  cycling: true,  defaultHours: 10, duty: 0.4,  aliases: ['deep freezer'] },
+  'ac':               { ur: 'اے سی', ps: 'اې سي',            watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['air conditioner', 'ac', 'a.c', 'ایسی', 'split', 'اې سي', 'اي سي'] },
+  'ac 1 ton':         { ur: 'اے سی (ایک ٹن)', ps: 'اې سي (يو ټن)',    watts: 1200, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1 ton ac', 'ek ton ac', 'ac 1 ton'] },
+  'ac 1.5 ton':       { ur: 'اے سی (ڈیڑھ ٹن)', ps: 'اې سي (ډېر ټن)',   watts: 1800, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['1.5 ton ac', 'dedh ton ac', 'ac 1.5 ton', 'ac 1.5-ton', 'sawa ton ac'] },
+  'ac 2 ton':         { ur: 'اے سی (دو ٹن)', ps: 'اې سي (دوه ټن)',     watts: 2400, cycling: true,  defaultHours: 6,  duty: 0.65, aliases: ['2 ton ac', 'do ton ac', 'ac 2 ton'] },
   // Inverter ACs modulate instead of cycling fully on/off — lower rated
   // draw AND a lower duty factor. These exist so "انورٹر اے سی" never gets
   // priced like a 2005 compressor.
-  'inverter ac':         { ur: 'اے سی (انورٹر)',      watts: 1400, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac', 'inverter air conditioner', 'انورٹر اے سی'] },
-  'inverter ac 1 ton':   { ur: 'اے سی انورٹر (ایک ٹن)', watts: 1000, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 1 ton', '1 ton inverter ac'] },
-  'inverter ac 1.5 ton': { ur: 'اے سی انورٹر (ڈیڑھ ٹن)', watts: 1400, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 1.5 ton', '1.5 ton inverter ac', 'dedh ton inverter ac'] },
-  'inverter ac 2 ton':   { ur: 'اے سی انورٹر (دو ٹن)',  watts: 1900, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 2 ton', '2 ton inverter ac'] },
-  'air cooler':       { ur: 'ایئر کولر',         watts: 180,  cycling: false, defaultHours: 10, aliases: ['cooler', 'room cooler', 'desert cooler'] },
-  'led bulb':         { ur: 'ایل ای ڈی بلب',     watts: 9,    cycling: false, defaultHours: 6,  aliases: ['led', 'led light', 'led lamp'] },
-  'energy saver':     { ur: 'اینرجی سیور',       watts: 20,   cycling: false, defaultHours: 6,  aliases: ['saver', 'cfl', 'energy saver bulb'] },
-  'tube light':       { ur: 'ٹیوب لائٹ',         watts: 40,   cycling: false, defaultHours: 6,  aliases: ['tube', 'fluorescent'] },
-  'bulb':             { ur: 'بلب',              watts: 25,   cycling: false, defaultHours: 6,  aliases: ['light', 'light bulb', 'bub'] },
-  'tv':               { ur: 'ٹی وی',            watts: 70,   cycling: false, defaultHours: 5,  aliases: ['television', 'led tv', 'lcd tv', 'led'] },
-  'washing machine':  { ur: 'واشنگ مشین',        watts: 500,  cycling: false, defaultHours: 1,  aliases: ['washer', 'washing', 'machine'] },
-  'iron':             { ur: 'استری',            watts: 1000, cycling: false, defaultHours: 1,  aliases: ['istri', 'استری', 'press'] },
-  'water motor':      { ur: 'وٹر موٹر',          watts: 750,  cycling: false, defaultHours: 1,  aliases: ['motor', 'pump', 'water pump', 'monoblock'] },
-  'microwave':        { ur: 'مائیکروویو',        watts: 1200, cycling: false, defaultHours: 0.5, aliases: ['microwave oven'] },
-  'electric kettle':  { ur: 'الیکٹرک کیتلی',     watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['kettle'] },
-  'computer':         { ur: 'کمپیوٹر',           watts: 200,  cycling: false, defaultHours: 6,  aliases: ['pc', 'desktop', 'desktop computer'] },
-  'laptop':           { ur: 'لیپ ٹاپ',           watts: 65,   cycling: false, defaultHours: 6,  aliases: [] },
-  'electric heater':  { ur: 'الیکٹرک ہیٹر',      watts: 1500, cycling: false, defaultHours: 4,  aliases: ['heater', 'room heater', 'blower heater'] },
-  'geyser':           { ur: 'گیزر',             watts: 2000, cycling: false, defaultHours: 2,  aliases: ['electric geyser', 'water heater', 'instant geyser'] },
-  'water dispenser':  { ur: 'واٹر ڈسپنسر',       watts: 500,  cycling: true,  defaultHours: 4,  duty: 0.5,  aliases: ['dispenser'] },
-  'toaster':          { ur: 'ٹوسٹر',            watts: 800,  cycling: false, defaultHours: 0.5, aliases: [] },
-  'electric oven':    { ur: 'الیکٹرک اوون',      watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['oven', 'baking oven'] },
-  'sewing machine':   { ur: 'سلائی مشین',        watts: 100,  cycling: false, defaultHours: 1,  aliases: ['silai machine'] },
-  'wifi router':      { ur: 'وائی فائی روٹر',    watts: 10,   cycling: false, defaultHours: 24, aliases: ['router', 'internet router', 'wifi'] },
+  'inverter ac':         { ur: 'اے سی (انورٹر)', ps: 'اې سي (انورټر)',      watts: 1400, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac', 'inverter air conditioner', 'انورٹر اے سی'] },
+  'inverter ac 1 ton':   { ur: 'اے سی انورٹر (ایک ٹن)', ps: 'اې سي انورټر (يو ټن)', watts: 1000, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 1 ton', '1 ton inverter ac'] },
+  'inverter ac 1.5 ton': { ur: 'اے سی انورٹر (ڈیڑھ ٹن)', ps: 'اې سي انورټر (ډېر ټن)', watts: 1400, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 1.5 ton', '1.5 ton inverter ac', 'dedh ton inverter ac'] },
+  'inverter ac 2 ton':   { ur: 'اے سی انورٹر (دو ٹن)', ps: 'اې سي انورټر (دوه ټن)',  watts: 1900, cycling: true, defaultHours: 6, duty: 0.55, aliases: ['inverter ac 2 ton', '2 ton inverter ac'] },
+  'air cooler':       { ur: 'ایئر کولر', ps: 'اېر کولر',         watts: 180,  cycling: false, defaultHours: 10, aliases: ['cooler', 'room cooler', 'desert cooler'] },
+  'led bulb':         { ur: 'ایل ای ڈی بلب', ps: 'اېل اي ډي بلب',     watts: 9,    cycling: false, defaultHours: 6,  aliases: ['led', 'led light', 'led lamp'] },
+  'energy saver':     { ur: 'اینرجی سیور', ps: 'اينرجي سيور',       watts: 20,   cycling: false, defaultHours: 6,  aliases: ['saver', 'cfl', 'energy saver bulb'] },
+  'tube light':       { ur: 'ٹیوب لائٹ', ps: 'ټيوب لايټ',         watts: 40,   cycling: false, defaultHours: 6,  aliases: ['tube', 'fluorescent'] },
+  'bulb':             { ur: 'بلب', ps: 'بلب',              watts: 25,   cycling: false, defaultHours: 6,  aliases: ['light', 'light bulb', 'bub', 'څراغ'] },
+  'tv':               { ur: 'ٹی وی', ps: 'ټي وي',            watts: 70,   cycling: false, defaultHours: 5,  aliases: ['television', 'led tv', 'lcd tv', 'led', 'تلویزیون', 'ټي وي'] },
+  'washing machine':  { ur: 'واشنگ مشین', ps: 'کالي مینه',        watts: 500,  cycling: false, defaultHours: 1,  aliases: ['washer', 'washing', 'machine', 'کالي مینه', 'مينه'] },
+  'iron':             { ur: 'استری', ps: 'اتو',            watts: 1000, cycling: false, defaultHours: 1,  aliases: ['istri', 'استری', 'press', 'اتو', 'استري'] },
+  'water motor':      { ur: 'وٹر موٹر', ps: 'واټر موټر',          watts: 750,  cycling: false, defaultHours: 1,  aliases: ['motor', 'pump', 'water pump', 'monoblock', 'پمپ', 'موټر'] },
+  'microwave':        { ur: 'مائیکروویو', ps: 'مايکروویو',        watts: 1200, cycling: false, defaultHours: 0.5, aliases: ['microwave oven'] },
+  'electric kettle':  { ur: 'الیکٹرک کیتلی', ps: 'بجلي کېتلي',     watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['kettle'] },
+  'computer':         { ur: 'کمپیوٹر', ps: 'کمپيوټر',           watts: 200,  cycling: false, defaultHours: 6,  aliases: ['pc', 'desktop', 'desktop computer'] },
+  'laptop':           { ur: 'لیپ ٹاپ', ps: 'لپ ټاپ',           watts: 65,   cycling: false, defaultHours: 6,  aliases: [] },
+  'electric heater':  { ur: 'الیکٹرک ہیٹر', ps: 'بجلي هیټر',      watts: 1500, cycling: false, defaultHours: 4,  aliases: ['heater', 'room heater', 'blower heater', 'هیټر'] },
+  'geyser':           { ur: 'گیزر', ps: 'ګيزر',             watts: 2000, cycling: false, defaultHours: 2,  aliases: ['electric geyser', 'water heater', 'instant geyser', 'ګيزر'] },
+  'water dispenser':  { ur: 'واٹر ڈسپنسر', ps: 'واټر ډيسپنسر',       watts: 500,  cycling: true,  defaultHours: 4,  duty: 0.5,  aliases: ['dispenser'] },
+  'toaster':          { ur: 'ٹوسٹر', ps: 'ټوسټر',            watts: 800,  cycling: false, defaultHours: 0.5, aliases: [] },
+  'electric oven':    { ur: 'الیکٹرک اوون', ps: 'بجلي اوون',      watts: 1500, cycling: false, defaultHours: 0.5, aliases: ['oven', 'baking oven'] },
+  'sewing machine':   { ur: 'سلائی مشین', ps: 'سلای ماشين',        watts: 100,  cycling: false, defaultHours: 1,  aliases: ['silai machine'] },
+  'wifi router':      { ur: 'وائی فائی روٹر', ps: 'وائي فائي روټر',    watts: 10,   cycling: false, defaultHours: 24, aliases: ['router', 'internet router', 'wifi'] },
   // Chargers: the sticker's watts are the MAXIMUM output, not the draw — and
   // "plugged in all day" is not "charging all day". cycling marks the rough
   // estimate; the default is real charging time, not plugged-in time.
-  'phone charger':    { ur: 'موبائل چارجر',      watts: 20,   cycling: true,  defaultHours: 3,  aliases: ['charger', 'mobile charger', 'fast charger', 'charging brick', 'adapter', 'vivo charger'] },
-  'laptop charger':   { ur: 'لیپ ٹاپ چارجر',     watts: 65,   cycling: true,  defaultHours: 4,  aliases: ['laptop adapter', 'laptop charging'] },
+  'phone charger':    { ur: 'موبائل چارجر', ps: 'موبايل چارجر',      watts: 20,   cycling: true,  defaultHours: 3,  aliases: ['charger', 'mobile charger', 'fast charger', 'charging brick', 'adapter', 'vivo charger'] },
+  'laptop charger':   { ur: 'لیپ ٹاپ چارجر', ps: 'لپ ټاپ چارجر',     watts: 65,   cycling: true,  defaultHours: 4,  aliases: ['laptop adapter', 'laptop charging'] },
   // A stabilizer is a pass-through device — its own draw is small, but it
   // sits plugged in 24/7 so it still shows on the bill.
-  'voltage stabilizer': { ur: 'اسٹیبلائزر',     watts: 30,   cycling: true,  defaultHours: 24, duty: 0.5, aliases: ['stabilizer', 'steblizer', 'stablizer', 'voltage regulator'] },
+  'voltage stabilizer': { ur: 'اسٹیبلائزر', ps: 'سټابلايزر',     watts: 30,   cycling: true,  defaultHours: 24, duty: 0.5, aliases: ['stabilizer', 'steblizer', 'stablizer', 'voltage regulator'] },
   // A UPS/inverter only draws real power while charging its batteries after
   // an outage — standby draw is small. cycling marks that duty cycle.
-  'ups/inverter':     { ur: 'یو پی ایس/انورٹر',   watts: 150,  cycling: true,  defaultHours: 4,  duty: 0.5,  aliases: ['ups', 'inverter', 'homage', 'inverex', 'battery backup'] },
+  'ups/inverter':     { ur: 'یو پی ایس/انورٹر', ps: 'يو پي اېس/انورټر',   watts: 150,  cycling: true,  defaultHours: 4,  duty: 0.5,  aliases: ['ups', 'inverter', 'homage', 'inverex', 'battery backup'] },
 }
 
 /** Duty-cycle factor for a name — 1 when the catalog has none. */

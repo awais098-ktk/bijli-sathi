@@ -457,11 +457,11 @@ APPLIANCE_PARSE_SCHEMA = {
     "required": ["heard", "intent", "items"],
 }
 
-APPLIANCE_INSTRUCTIONS = """You hear a transcript of an ordinary Pakistani electricity customer telling the app which electric appliances they have at home, in Urdu, roman Urdu or English.
+APPLIANCE_INSTRUCTIONS = """You hear a transcript of an ordinary Pakistani electricity customer telling the app which electric appliances they have at home, in Urdu, roman Urdu, Pashto or English.
 
 Extract each appliance they mention:
 - name: short canonical English name. Keep size words that change the appliance: "dedh ton" / "sawa ton" → 'AC 1.5 ton', "do ton" → 'AC 2 ton'. Keep variant words too — "inverter AC" → 'inverter AC', "DC pankha" → 'DC fan', "inverter frij" → 'inverter fridge' (they draw very different watts). Roman-Urdu appliance words map the same way: "pankha" → 'ceiling fan', "frij" → 'fridge', "motor" → 'water motor'. Keep compound devices as themselves — 'gas compressor' → 'compressor', 'stabilizer' → 'voltage stabilizer' — never fold them into 'iron' or 'AC'.
-- quantity: how many they have; Urdu and roman-Urdu number words count too ("do" = 2, "teen" = 3, "paanch" = 5, "das" = 10). Default 1. "Dedh/sawa" before a size word is the SIZE (1.5 ton), never the count.
+- quantity: how many they have; Urdu, roman-Urdu and Pashto number words count too ("do" = 2, "teen" = 3, "paanch" = 5, "das" = 10; "yaw" = 1, "dwa" = 2, "dre" = 3, "tsalor" = 4, "pinza" = 5, "las" = 10, "shal" = 20). Default 1. "Dedh/sawa" before a size word is the SIZE (1.5 ton), never the count.
 - watts and hours_per_day: only when the user actually stated them, else null.
 
 intent is 'add_appliances' when the user lists appliances to add; 'other' when they said something else (a question, a correction, unrelated words).
@@ -751,7 +751,7 @@ class TtsBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = Field(min_length=1, max_length=500)
-    lang: Literal["ur", "en"] = "ur"
+    lang: Literal["ur", "en", "ps"] = "ur"
     voice: str | None = None
 
 
@@ -827,6 +827,61 @@ def _num_urdu(token: str) -> str:
     return _ur_int(int(token))
 
 
+# Same rewording for Pashto — months and digits go to the voice in پښتو.
+_PS_MONTHS = {
+    "JAN": "جنوري", "FEB": "فبروري", "MAR": "مارچ", "APR": "اپريل",
+    "MAY": "مې", "JUN": "جون", "JUL": "جولاي", "AUG": "اګست",
+    "SEP": "سپتمبر", "OCT": "اکتوبر", "NOV": "نومبر", "DEC": "دسمبر",
+}
+
+_PS_NUM = [
+    "صفر", "یو", "دوه", "درې", "څلور", "پنځه", "شپږ", "اووه", "اته", "نه",
+    "لس", "یولس", "دولس", "دیارلس", "څوارلس", "پنځه‌لسمه", "شپاړس", "اوه‌لسمه", "اتلسمه", "نولسمه",
+]
+# Tens above 20 in Pashto are a unit word + a tens word (یو ویشت = 21).
+_PS_TENS = {2: "ویسټ", 3: "دېرش", 4: "څلوېښت", 5: "پنځوس", 6: "شپېته", 7: "اویا", 8: "اتیا", 9: "نوي"}
+
+
+def _ps_int(n: int) -> str:
+    if n < 20:
+        return _PS_NUM[n]
+    if n == 20:
+        return "شل"
+    if n < 100:
+        tens, unit = divmod(n, 10)
+        t = _PS_TENS[tens]
+        return f"{_PS_NUM[unit]} {t}" if unit else t
+    if n < 1000:
+        hi, lo = divmod(n, 100)
+        head = "سل" if hi == 1 else f"{_PS_NUM[hi]} سوه"
+        return head + (f" {_ps_int(lo)}" if lo else "")
+    if n < 100_000:
+        hi, lo = divmod(n, 1000)
+        return f"{_ps_int(hi)} زره" + (f" {_ps_int(lo)}" if lo else "")
+    if n < 10_000_000:
+        hi, lo = divmod(n, 100_000)
+        return f"{_ps_int(hi)} لک" + (f" {_ps_int(lo)}" if lo else "")
+    hi, lo = divmod(n, 10_000_000)
+    return f"{_ps_int(hi)} کروړ" + (f" {_ps_int(lo)}" if lo else "")
+
+
+def _tts_text_ps(text: str) -> str:
+    text = re.sub(rf'\b(\d{{1,2}})\s*{_MONTH_TOKEN}\s*(\d{{2}})\b',
+                  lambda m: f"{int(m.group(1))} {_PS_MONTHS[m.group(2).upper()]} 20{m.group(3)}",
+                  text, flags=re.I)
+    text = re.sub(rf'\b{_MONTH_TOKEN}\s*(\d{{2}})\b',
+                  lambda m: f"{_PS_MONTHS[m.group(1).upper()]} 20{m.group(2)}",
+                  text, flags=re.I)
+    text = _MONTH_TOKEN_RE.sub(lambda m: _PS_MONTHS[m.group(1).upper()], text)
+    def _num(token: str) -> str:
+        token = token.replace(",", "")
+        if "." in token:
+            whole, frac = token.split(".", 1)
+            return f"{_ps_int(int(whole))} اشاريه " + " ".join(_ps_int(int(c)) for c in frac if c.isdigit())
+        return _ps_int(int(token))
+    return _NUM_RE.sub(lambda m: _num(m.group(0)), text)
+
+
 @router.post("/voice/tts")
 def voice_tts(body: TtsBody, request: Request):
     ip = request.client.host if request.client else "unknown"
@@ -839,24 +894,38 @@ def voice_tts(body: TtsBody, request: Request):
         return _refusal(503, "tts_disabled", "Voice output is not available right now.")
 
     english = body.lang == "en"
+    pashto = body.lang == "ps"
     voice = body.voice if body.voice in _TTS_VOICES else None
+    # OpenAI TTS has no dedicated Pashto voice — it pronounces پښتو through
+    # the multilingual model, so quality is best-effort rather than tuned.
+    tts_input = body.text if english else (_tts_text_ps if pashto else _tts_text)(body.text)
+    tts_instr = (
+        os.getenv("OPENAI_TTS_INSTRUCTIONS_EN",
+                  "Speak in natural, warm, clear English — a friendly helper "
+                  "talking to an ordinary Pakistani electricity customer who may "
+                  "be elderly. A little slower than normal conversation, numbers "
+                  "and dates pronounced carefully and clearly.") if english else
+        os.getenv("OPENAI_TTS_INSTRUCTIONS_PS",
+                  "Speak in natural, warm, clear Pashto (پښتو) — a friendly helper "
+                  "talking to an ordinary Pakistani electricity customer who may "
+                  "be elderly. A little slower than normal conversation, numbers "
+                  "and dates pronounced carefully and clearly.") if pashto else
+        os.getenv("OPENAI_TTS_INSTRUCTIONS",
+                  "Speak in natural, warm, clear Urdu (اردو) — a friendly helper "
+                  "talking to an ordinary Pakistani electricity customer who may "
+                  "be elderly. A little slower than normal conversation, numbers "
+                  "and dates pronounced carefully and clearly."))
     try:
         client = OpenAI(api_key=api_key)
         speech = client.audio.speech.create(
             model=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
-            voice=voice or os.getenv("OPENAI_TTS_VOICE_EN" if english else "OPENAI_TTS_VOICE", "nova"),
-            input=body.text if english else _tts_text(body.text),
+            voice=voice or os.getenv(
+                "OPENAI_TTS_VOICE_EN" if english else
+                "OPENAI_TTS_VOICE_PS" if pashto else "OPENAI_TTS_VOICE",
+                "nova"),
+            input=tts_input,
             response_format="mp3",
-            instructions=os.getenv(
-                "OPENAI_TTS_INSTRUCTIONS_EN" if english else "OPENAI_TTS_INSTRUCTIONS",
-                "Speak in natural, warm, clear English — a friendly helper "
-                "talking to an ordinary Pakistani electricity customer who may "
-                "be elderly. A little slower than normal conversation, numbers "
-                "and dates pronounced carefully and clearly." if english else
-                "Speak in natural, warm, clear Urdu (اردو) — a friendly helper "
-                "talking to an ordinary Pakistani electricity customer who may "
-                "be elderly. A little slower than normal conversation, numbers "
-                "and dates pronounced carefully and clearly."),
+            instructions=tts_instr,
         )
         return Response(content=speech.content, media_type="audio/mpeg",
                         headers={"Cache-Control": "no-store"})
@@ -884,8 +953,8 @@ ASK_SCHEMA = {
 ASK_INSTRUCTIONS = """You are Bijli Sathi, a helpful assistant answering an ordinary Pakistani electricity customer's question about THEIR OWN bill and appliances. DATA is the extracted bill JSON plus the appliance estimates stored on their phone — it is the ONLY source of truth.
 
 Rules:
-- Answer in the language DATA.lang says the app is in: "ur" → simple spoken Urdu written in Urdu script (اردو رسم الخط); "en" → simple spoken English. At most 3 sentences. Numbers and dates may stay in digits.
-- Answer the asked question directly. For yes/no questions start with "ہاں" or "نہیں" — never dump the whole bill summary as an answer.
+- Answer in the language DATA.lang says the app is in: "ur" → simple spoken Urdu written in Urdu script (اردو رسم الخط); "en" → simple spoken English; "ps" → simple spoken Pashto written in Pashto script (پښتو). At most 3 sentences. Numbers and dates may stay in digits.
+- Answer the asked question directly. For yes/no questions start with "ہاں"/"نہیں" (ur), "هو"/"نه" (ps) — never dump the whole bill summary as an answer.
 - DATA.today is today's date (yyyy-mm-dd) — use it for questions like "tareekh guzar gayi?" by comparing against DATA's due_date ("ہاں، آخری تاریخ 04 دسمبر گزر چکی" / "نہیں، ابھی 5 دن باقی ہیں").
 - Use only numbers present in DATA and name the numbers you used ("aapka bill 4212 roopay hai jismein 74 units hain").
 - If the answer is not in DATA, say so plainly — "ye bill par nahi likha" — and set knows=false. Never invent a number.

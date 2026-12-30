@@ -124,11 +124,14 @@ export function saveDisco(disco: string): void {
 
 const LKEY = 'bs_lang_v1'
 
-export function loadLang(): 'ur' | 'en' {
-  try { return localStorage.getItem(LKEY) === 'en' ? 'en' : 'ur' } catch { return 'ur' }
+export function loadLang(): 'ur' | 'en' | 'ps' {
+  try {
+    const v = localStorage.getItem(LKEY)
+    return v === 'en' || v === 'ps' ? v : 'ur'
+  } catch { return 'ur' }
 }
 
-export function saveLang(lang: 'ur' | 'en'): void {
+export function saveLang(lang: 'ur' | 'en' | 'ps'): void {
   try { localStorage.setItem(LKEY, lang) } catch { /* harmless */ }
 }
 

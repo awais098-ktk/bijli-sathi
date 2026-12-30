@@ -44,7 +44,8 @@ export function speak(text: string): Promise<boolean> {
   stopVoices()
   const gen = ++speakGen
   const stale = () => gen !== speakGen
-  const lang = getLang() === 'en' ? 'en-US' : 'ur-PK'
+  const l = getLang()
+  const lang = l === 'en' ? 'en-US' : l === 'ps' ? 'ps-AF' : 'ur-PK'
   return (async () => {
     let blob: Blob | null = null
     try { blob = await ttsAudio(text, lang.slice(0, 2), loadVoice() ?? undefined) }

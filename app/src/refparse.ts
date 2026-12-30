@@ -18,6 +18,18 @@ const ROMAN_UR: Record<string, string> = {
   chhay: '6', chhe: '6', chhey: '6', che: '6', saat: '7', sat: '7', saath: '7',
   aath: '8', ath: '8', aat: '8', nau: '9', no: '9', nao: '9',
 }
+// Pashto — script and roman (KPK speakers often read numbers aloud in Pashto
+// even inside an Urdu sentence). "نه" is 9 in Pashto AND the word "no" —
+// in the digit-reading context the transcript IS the number, so mapping it
+// to 9 is the right call there.
+const PS_WORDS: Record<string, string> = {
+  'صفر': '0', 'یو': '1', 'يو': '1', 'دوه': '2', 'درې': '3', 'څلور': '4',
+  'پنځه': '5', 'شپږ': '6', 'اووه': '7', 'اته': '8', 'نه': '9',
+}
+const ROMAN_PS: Record<string, string> = {
+  sifar: '0', yaw: '1', yo: '1', dwa: '2', dre: '3', tsalor: '4', calor: '4',
+  pinza: '5', shpag: '6', spag: '6', owa: '7', awa: '7', ata: '8', na: '9',
+}
 const URDU_INDIC = '۰۱۲۳۴۵۶۷۸۹' // ۰-۹
 
 /** Pull every digit the customer said, in order. */
@@ -29,6 +41,8 @@ export function digitsOf(transcript: string): string {
     if (EN_WORDS[lower]) { out += EN_WORDS[lower]; continue }
     if (UR_WORDS[word]) { out += UR_WORDS[word]; continue }
     if (ROMAN_UR[lower]) { out += ROMAN_UR[lower]; continue }
+    if (PS_WORDS[word]) { out += PS_WORDS[word]; continue }
+    if (ROMAN_PS[lower]) { out += ROMAN_PS[lower]; continue }
     for (const ch of word) {
       if (ch >= '0' && ch <= '9') out += ch
       else if (ch >= '۰' && ch <= '۹') out += URDU_INDIC.indexOf(ch)
@@ -41,7 +55,7 @@ export function digitsOf(transcript: string): string {
 /** Spoken "rural / آر" etc. → 'R', otherwise 'U'. */
 export function ruCodeOf(transcript: string): 'U' | 'R' {
   const t = transcript.toLowerCase()
-  return /\brural\b|\bar\b|\bآر\b|\bدهاتی\b|\bدیہاتی\b/.test(t) ? 'R' : 'U'
+  return /\brural\b|\bar\b|\bآر\b|\bدهاتی\b|\bدیہاتی\b|\bکليوال\b|\bکلیوال\b/.test(t) ? 'R' : 'U'
 }
 
 /** 09146310750806 → "09 14631 0750806" (the printed grouping — 14 digits). */
@@ -86,6 +100,8 @@ export function captchaCharsOf(transcript: string): string {
     else if (EN_WORDS[lower]) piece = EN_WORDS[lower]
     else if (UR_WORDS[word]) piece = UR_WORDS[word]
     else if (ROMAN_UR[lower]) piece = ROMAN_UR[lower]
+    else if (PS_WORDS[word]) piece = PS_WORDS[word]
+    else if (ROMAN_PS[lower]) piece = ROMAN_PS[lower]
     else { for (const ch of word) if (/[a-z0-9]/i.test(ch)) piece += ch }
     if (times > 0) { while (times-- > 0) out += piece } else out += piece
   }
@@ -111,6 +127,17 @@ const SMALL_WORDS: Record<string, number> = {
   tees: 30, tis: 30, chalis: 40, chalees: 40, paintalis: 45, pachas: 50,
   pachpan: 55, sath: 60, saath: 60, thirty: 30, forty: 40, fifty: 50, sixty: 60,
   ghanta: -1, ghante: -1, hour: -1, hours: -1,
+  // Pashto — script + roman. "نیم" = half like Urdu آدھا.
+  'نیم': 0.5, 'نیمه': 0.5, 'یو': 1, 'يو': 1, 'دوه': 2, 'درې': 3, 'څلور': 4,
+  'پنځه': 5, 'شپږ': 6, 'اووه': 7, 'اته': 8, 'نه': 9, 'لس': 10,
+  'یولس': 11, 'دولس': 12, 'دیارلس': 13, 'څوارلس': 14, 'پنځه‌لسم': 15,
+  'شپاړس': 16, 'اوه‌لسم': 17, 'اتلس': 18, 'نولسم': 19, 'شل': 20,
+  'دېرش': 30, 'څلوېښت': 40, 'پنځوس': 50, 'شپېته': 60,
+  yaw: 1, yo: 1, dwa: 2, dre: 3, tsalor: 4, calor: 4, pinza: 5, shpag: 6,
+  spag: 6, owa: 7, awa: 7, ata: 8, na: 9, las: 10, yawlas: 11, dwolas: 12,
+  dyarlas: 13, tswarlas: 14, pinzolas: 15, shparlas: 16, owelas: 17,
+  atalas: 18, nolas: 19, shal: 20, dersh: 30, tsalwesht: 40, pinzos: 50,
+  shpeta: 60, nim: 0.5,
 }
 
 /** Voice commands for taps — "haan" / "nahi" / "wapas" replace buttons. */
@@ -120,14 +147,21 @@ const YES_WORDS = new Set([
   'haan', 'han', 'hanji', 'jee', 'ji', 'bilkul', 'theek', 'thik', 'sahi', 'sahee',
   'yes', 'yeah', 'yep', 'ok', 'okay', 'confirm', 'correct', 'right',
   'ہاں', 'هاں', 'جی', 'ٹھیک', 'صحیح', 'بالکل',
+  // Pashto — هو / بله / سمه ده (that's right)
+  'هو', 'هوه', 'بله', 'سمه', 'ho', 'bala', 'sama',
 ])
 const NO_WORDS = new Set([
   'nahi', 'nai', 'nay', 'nahin', 'na', 'galat', 'ghalat', 'no', 'nope', 'wrong',
   'نہیں', 'نہی', 'غلط', 'نا',
+  // Pashto — نه (both "no" and the number 9; intent words win here because
+  // this set is only read in the confirm step)
+  'نهه', 'نه', 'غلطه',
 ])
 const BACK_WORDS = new Set([
   'wapas', 'waps', 'peechay', 'pichay', 'peeche', 'back', 'cancel', 'chhodo', 'chodo', 'ruko', 'stop',
   'واپس', 'پیچھے', 'چھوڑو', 'رکو',
+  // Pashto — بېرته / شاته / پرېږه
+  'بېرته', 'شاته', 'پرېږه', 'berta', 'shata',
 ])
 
 /** First intent word wins — "haan theek hai" → yes, "nahi wapas" → no. */
