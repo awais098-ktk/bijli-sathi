@@ -18,6 +18,7 @@ type Stage =
   | { name: 'fetching'; digits: string; ru: 'U' | 'R' }
   | { name: 'captcha'; digits: string; ru: 'U' | 'R'; sessionId: string; image: string; retry: boolean; resolved?: string }
   | { name: 'bill'; saved: SavedBill }
+  | { name: 'photo' }
   | { name: 'error'; message: string }
 
 type Tab = 'bill' | 'appliances' | 'tips'
@@ -248,13 +249,17 @@ export function App() {
 
     {tab === 'bill' && stage.name === 'home' && <>
       <section className="hero">
+        <p className="hero-title">{S.heroTitle}</p>
+        <p className="hero-sub">{S.heroSub}</p>
+        <HeroArt/>
+      </section>
+      <section className="mic-card">
         <label className="disco-pick">
           <span className="disco-label">{S.discoLabel}</span>
           <select value={disco} onChange={(e) => setDisco(e.currentTarget.value)}>
             {DISCOS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
-        <HeroArt/>
         <div className="mic-wrap">
           <WaveBars/>
           <button type="button" className={`mic mic-round${listening ? ' is-live' : ''}`} onClick={toggleMic}
@@ -289,20 +294,16 @@ export function App() {
           <span className="lastbill-view">{S.viewBill}</span>
         </button>
       })()}
+      <div className="quick-head"><h3>{S.quickActions}</h3><small>{discoName(disco)}</small></div>
       <div className="quick-grid">
         <button type="button" className="qtile" onClick={() => setTab('tips')}>
           <span className="qtile-ic qic-green">💡</span><span>{S.quickTips}</span></button>
         <button type="button" className="qtile" onClick={() => setTab('appliances')}>
           <span className="qtile-ic qic-blue">🔌</span><span>{S.quickAppliances}</span></button>
-        <label className={`qtile${photoBusy ? ' is-busy' : ''}`}>
+        <button type="button" className={`qtile${photoBusy ? ' is-busy' : ''}`}
+          onClick={() => setStage({ name: 'photo' })}>
           <span className="qtile-ic qic-amber">📷</span><span>{photoBusy ? S.photoWait : S.quickPhoto}</span>
-          <input type="file" accept="image/*,application/pdf" hidden disabled={photoBusy}
-            onChange={(e) => {
-              const f = e.currentTarget.files?.[0]
-              e.currentTarget.value = ''
-              if (f) void uploadPhoto(f)
-            }}/>
-        </label>
+        </button>
         <button type="button" className="qtile" onClick={() => {
           if (bills[0]) { setActiveBill(billKey(bills[0])); saveActiveBillKey(billKey(bills[0])); setStage({ name: 'bill', saved: bills[0] }) }
         }}>
@@ -371,6 +372,47 @@ export function App() {
       image={stage.image} retry={stage.retry} resolved={stage.resolved}
       onSubmit={(answer) => void fetchBill(stage.digits, stage.ru, stage.sessionId, answer)}
       onCancel={() => setStage({ name: 'home' })}/>}
+
+    {tab === 'bill' && stage.name === 'photo' && <>
+      <div className="page-head">
+        <button type="button" className="page-head-back" aria-label={S.back}
+          onClick={() => setStage({ name: 'home' })}>‹</button>
+        <div className="page-head-txt">
+          <p className="page-head-title">{S.quickPhoto}</p>
+          <p className="page-head-sub">{S.photoSub}</p>
+        </div>
+      </div>
+      <section className="card">
+        <div className="cap-hero">
+          <div className="cap-phone" aria-hidden="true"/>
+          <p className="cap-title">{S.photoTitle}</p>
+          <p className="cap-sub">{S.photoSub}</p>
+        </div>
+        <div className="cap-actions">
+          <label className={`cap-btn cam${photoBusy ? ' is-busy' : ''}`}>
+            {photoBusy ? S.photoWait : S.openCam}
+            <input type="file" accept="image/*" capture="environment" hidden disabled={photoBusy}
+              onChange={(e) => {
+                const f = e.currentTarget.files?.[0]
+                e.currentTarget.value = ''
+                if (f) void uploadPhoto(f)
+              }}/>
+          </label>
+          <label className={`cap-btn up${photoBusy ? ' is-busy' : ''}`}>
+            ⬆️ {S.uploadFileBtn}
+            <input type="file" accept="image/*,application/pdf" hidden disabled={photoBusy}
+              onChange={(e) => {
+                const f = e.currentTarget.files?.[0]
+                e.currentTarget.value = ''
+                if (f) void uploadPhoto(f)
+              }}/>
+          </label>
+          {photoBusy && <div className="spinner small" aria-hidden="true"/>}
+          {photoErr && <p className="warn">{photoErr}</p>}
+          <button type="button" className="ghost" onClick={() => setStage({ name: 'home' })}>{S.back}</button>
+        </div>
+      </section>
+    </>}
 
     {tab === 'bill' && stage.name === 'bill' && <BillView saved={stage.saved} bills={bills} appliances={appliances}
       meterName={meterName} onBack={() => setStage({ name: 'home' })}/>}
@@ -917,7 +959,20 @@ function BillView({ saved, bills, appliances, meterName, onBack }: {
     })
   }, [hearing, asking, ask])
 
-  return <section className="card">
+  return <>
+    <div className="page-head">
+      <button type="button" className="page-head-back" aria-label={S.back} onClick={onBack}>‹</button>
+      <div className="page-head-txt">
+        <p className="page-head-title">{S.myBillTitle}</p>
+        <p className="page-head-sub">{S.subBill}</p>
+      </div>
+      <span className="page-head-ic" aria-hidden="true">🧾</span>
+    </div>
+    <div className="ready-strip">
+      <span className="rs-ic" aria-hidden="true">✓</span>
+      <span><strong>{S.readyBill}</strong><small>{S.infoOk} — {discoName(saved.disco)}</small></span>
+    </div>
+    <section className="card">
     <div className="bill-head">
       <div className="bill-head-left">
         <strong className="bill-co" dir="auto">{discoName(saved.disco)}</strong>
@@ -963,13 +1018,44 @@ function BillView({ saved, bills, appliances, meterName, onBack }: {
     <MetersSection bills={bills} saved={saved} meterName={meterName} />
 
     <div className="ask">
-      <p className="hint">{S.askHint}</p>
-      <button type="button" className={`mini-mic${hearing ? ' is-live' : ''}`} onClick={toggleAskMic} disabled={asking}>
-        {hearing ? '◼' : '🎙'} {hearing ? S.listening : asking ? S.askThinking : S.askCta}
-      </button>
-      {asking && <div className="spinner small" aria-hidden="true"/>}
-      {question && <p className="hint" dir="auto">“{question}”</p>}
-      {answer && <p className="answer" dir="auto">{answer}</p>}
+      <div className="ask-thread">
+        <div className="chat-row">
+          <span className="chat-av" aria-hidden="true">🤖</span>
+          <div className="chat-bubble">{S.askHello}</div>
+        </div>
+        {question && <div className="chat-row user">
+          <span className="chat-av" aria-hidden="true">👤</span>
+          <div className="chat-bubble" dir="auto">{question}</div>
+        </div>}
+        {asking && <div className="chat-row">
+          <span className="chat-av" aria-hidden="true">🤖</span>
+          <div className="chat-bubble"><div className="spinner small" aria-hidden="true"/></div>
+        </div>}
+        {answer && <div className="chat-row">
+          <span className="chat-av" aria-hidden="true">🤖</span>
+          <div className="chat-bubble" dir="auto">{answer}</div>
+        </div>}
+      </div>
+      <div className="ask-sugs">
+        {S.askSugs.map((q) => <button key={q} type="button" className="ask-sug" dir="auto"
+          disabled={asking || hearing} onClick={() => { setQuestion(q); void ask(q) }}>{q}</button>)}
+      </div>
+      <form className="ask-input" onSubmit={(e) => {
+        e.preventDefault()
+        const inp = e.currentTarget.elements.namedItem('q') as HTMLInputElement
+        const q = inp.value.trim()
+        if (!q || asking || hearing) return
+        inp.value = ''
+        setQuestion(q)
+        void ask(q)
+      }}>
+        <input name="q" dir="auto" placeholder={S.askCta} disabled={asking || hearing}/>
+        <button type="submit" disabled={asking || hearing} aria-label={S.askCta}>➤</button>
+        <button type="button" className={`mini-mic ask-voice${hearing ? ' is-live' : ''}`}
+          onClick={toggleAskMic} disabled={asking} aria-label={S.askCta}>
+          {hearing ? '◼' : '🎙'}
+        </button>
+      </form>
       {askErr && <p className="warn">{askErr}</p>}
     </div>
 
@@ -994,12 +1080,34 @@ function BillView({ saved, bills, appliances, meterName, onBack }: {
       <button type="button" className="ghost" onClick={onBack}>{S.back}</button>
     </div>
   </section>
+  </>
 }
 
 // ------------------------------------------------------------- appliances (M4)
 
 /** Where a web-sourced wattage leads — a real URL when the lookup gave one,
  *  else a Google search for that appliance's rated power. */
+/** Emoji icon for an appliance row — matched on the catalog's canonical key. */
+function appIcon(a: { en?: string; name?: string }): string {
+  const k = `${a.en ?? ''} ${a.name ?? ''}`.toLowerCase()
+  if (/fan|پنکھ/.test(k)) return '🌀'
+  if (/fridge|freezer|یخچال|فریج|فریزر/.test(k)) return '🧊'
+  if (/\bac\b|air.?condition|a\/c|اے سی|اي سي/.test(k)) return '❄️'
+  if (/iron|استری|اتو/.test(k)) return '👔'
+  if (/tv|television|ٹیلی|ټلۍ/.test(k)) return '📺'
+  if (/wash|دھلائی|ماشین/.test(k)) return '🧺'
+  if (/geyser|rod|گیزر|راډ/.test(k)) return '♨️'
+  if (/bulb|light|led|بلب|څراغ/.test(k)) return '💡'
+  if (/microwave|oven|مائکرو/.test(k)) return '🍲'
+  if (/pump|motor|پمپ|موټر/.test(k)) return '⚙️'
+  if (/computer|laptop|کمپیو/.test(k)) return '💻'
+  if (/ups|inverter|یو پی|انورٹر/.test(k)) return '🔋'
+  if (/heater|ہیٹر/.test(k)) return '🔥'
+  if (/stabilizer|سٹیبل/.test(k)) return '🔌'
+  if (/charg|چارجر/.test(k)) return '🔌'
+  return '🔌'
+}
+
 function wattLink(a: { wattRef?: string | null; brand?: string | null; model?: string | null; en?: string; name?: string }): string {
   const ref = a.wattRef ?? ''
   if (/^https?:\/\//i.test(ref)) return ref
@@ -1253,6 +1361,13 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
 
   return <>
     {astage === 'list' && <>
+      <div className="page-head">
+        <div className="page-head-txt">
+          <p className="page-head-title">{TABS.appliances}</p>
+          <p className="page-head-sub">{S.subAppliances}</p>
+        </div>
+        <span className="page-head-ic" aria-hidden="true">🔌</span>
+      </div>
       {!bills.length && <section className="card center"><p className="err-text">{A.needBillFirst}</p></section>}
       {bills.length > 1 && <div className="bill-picker">
         <p className="hint" style={{ margin: '0 0 2px' }}>{A.meterLabel}</p>
@@ -1269,7 +1384,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         <span className="mic-label">{hearing ? S.listening : A.micCta}</span>
         <span className="mic-hint">{A.micHint}</span>
       </button>}
-      {meterRef && <button type="button" className="photo-btn" style={{ display: 'block', margin: '14px auto 0' }}
+      {meterRef && <button type="button" className="cap-btn cam" style={{ width: '100%', marginTop: 12 }}
         onClick={() => setAstage('scan')}>{A.liveCta}</button>}
       {meterRef && <div className="photo-row">
         <label className="photo-btn">
@@ -1291,6 +1406,7 @@ function AppliancesScreen({ appliances, setAppliances, bills, activeBillKey, met
         <h2>{A.title}{mine.length ? ` — ${A.count(mine.length)}` : ''}</h2>
         {meterRef && !mine.length && <p className="hint">{A.noneForMeter}</p>}
         {mine.map((a) => <div key={a.id} className="appliance-row">
+          <span className="app-ic" aria-hidden="true">{appIcon(a)}</span>
           <div className="appliance-main">
             <strong>{a.qty} × {a.name}</strong>
             {wEdit === a.id
@@ -1836,13 +1952,21 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
   const m = new Date().getMonth() + 1
   const season = m >= 6 && m <= 8 ? TP.seasonSummer : (m === 12 || m <= 2) ? TP.seasonWinter : TP.seasonMild
 
-  return <section className="card">
-    <h2>{TP.title}</h2>
+  return <>
+    <div className="page-head">
+      <div className="page-head-txt">
+        <p className="page-head-title">{TP.title}</p>
+        <p className="page-head-sub">{S.subTips}</p>
+      </div>
+      <span className="page-head-ic" aria-hidden="true">💡</span>
+    </div>
+    <section className="card">
     <p className="hint">{TP.forMeter(meterName(active.refNumber))}</p>
     <p className="hint">{season}</p>
     <BudgetCard saved={active} mine={mine} />
     {hero && <div className="tip-hero">
-      <span className="tip-hero-lb">🏆 {S.topTip}</span>
+      <span className="tip-hero-ic" aria-hidden="true">{hero.from ? appIcon(hero.from) : '🏆'}</span>
+      <span className="tip-hero-lb">{S.topTip}</span>
       <strong className="tip-hero-name">{hero.from?.name ?? top?.name ?? ''}</strong>
       {hero.from?.watts != null && <span className="tip-hero-u" dir="ltr">
         ~{applianceKwh(hero.from)} {S.units}/{getLang() === 'en' ? 'mo' : getLang() === 'ps' ? 'میاشت' : 'مہینہ'}</span>}
@@ -1924,4 +2048,5 @@ function TipsScreen({ appliances, bills, activeKey, meterName }: {
       </div>)}
     </div>
   </section>
+  </>
 }

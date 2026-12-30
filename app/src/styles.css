@@ -17,21 +17,23 @@
   font-family: 'Noto Sans Arabic', 'Noto Sans', system-ui, sans-serif;
 }
 :root[data-theme='light'] {
-  --bg: #F0F6FF;
-  --ink: #102A50;
-  --muted: #64748B;
-  --accent: #059669;
-  --accent2: #2563EB;
-  --accent-soft: #E5F7ED;
+  --bg: #F3F7FC;
+  --ink: #102A43;
+  --muted: #718096;
+  --accent: #08A66A;
+  --accent2: #36A9E1;
+  --accent-soft: #E4F6EE;
   --warn: #B45309;
   --danger: #DC2626;
   --card: #FFFFFF;
   --card-solid: #FFFFFF;
-  --line: #DCE7F5;
-  --grad: linear-gradient(135deg, #10B981, #059669);
-  --navy: #123B70;
-  --ring: 0 0 0 3px rgba(5, 150, 105, .22);
+  --line: #E2EAF3;
+  --grad: linear-gradient(135deg, #08A66A, #0BBE7B);
+  --navy: #073B70;
+  --navy-grad: linear-gradient(135deg, #073B70, #0B57A4);
+  --ring: 0 0 0 3px rgba(8, 166, 106, .22);
 }
+:root { --navy-grad: linear-gradient(135deg, #073B70, #0B57A4); }
 * { box-sizing: border-box; }
 /* Body text runs on the cleaner Sans Arabic; Naskh stays for headings — the
    identity font where it reads big, the fast font where it reads long. */
@@ -58,23 +60,30 @@ body {
   -webkit-background-clip: text; background-clip: text;
 }
 
-/* Hero — white greeting card: illustration + big round mic between waves */
+/* Hero — emerald banner with the illustration scene; mic card sits below it */
 .hero {
-  position: relative; padding: 14px 14px 18px; border-radius: 22px;
-  background: var(--card-solid); color: var(--ink);
-  border: 1px solid var(--line);
-  box-shadow: 0 10px 30px rgba(23, 53, 42, .12);
-  animation: rise .28s ease both;
+  position: relative; padding: 14px 16px; border-radius: 20px;
+  background: linear-gradient(135deg, #067A52, #0BBE7B); color: #fff;
+  box-shadow: 0 10px 28px rgba(8, 166, 106, .3);
+  animation: rise .28s ease both; overflow: hidden;
 }
-.hero .disco-pick { margin-bottom: 10px; }
-.hero .disco-pick select { background: var(--card); color: var(--ink); border-color: var(--line); }
+.hero-title { margin: 0; font-size: 20px; font-weight: 800; color: #fff; }
+.hero-sub { margin: 2px 0 10px; font-size: 13px; color: rgba(255, 255, 255, .85); }
 .hero-art {
-  display: block; width: 100%; height: auto; border-radius: 14px;
-  border: 1px solid var(--line);
+  display: block; width: 100%; height: auto; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .3);
 }
+/* White mic card — round mic between waves, typed fallback below */
+.mic-card {
+  margin-top: 10px; padding: 16px 16px 14px; border-radius: 20px;
+  background: var(--card-solid); border: 1px solid var(--line);
+  box-shadow: 0 8px 26px rgba(16, 42, 67, .09);
+  animation: rise .3s ease both;
+}
+.mic-card .disco-pick { margin-bottom: 8px; }
 .mic-wrap {
   display: flex; align-items: center; justify-content: center; gap: 14px;
-  margin: 16px 0 2px;
+  margin: 6px 0 2px;
 }
 .mic-round {
   width: 84px; height: 84px; padding: 0; border-radius: 50%;
@@ -99,8 +108,8 @@ body {
 @keyframes wave { 0%,100% { transform: scaleY(.5); } 50% { transform: scaleY(1.15); } }
 .mic-cta { margin: 8px 0 0; font-size: 17px; font-weight: 800; text-align: center; color: var(--ink); }
 .mic-sub { margin: 2px 0 8px; font-size: 12.5px; text-align: center; color: var(--muted); }
-.hero .partial { color: var(--muted); }
-.hero .mic.is-live { background: linear-gradient(135deg, #dc2626, #f97316); animation: pulse 1.4s ease-in-out infinite; }
+.mic-card .partial { color: var(--muted); }
+.mic-card .mic.is-live { background: linear-gradient(135deg, #dc2626, #f97316); animation: pulse 1.4s ease-in-out infinite; }
 
 /* Green success banner — "✓ info retrieved" */
 .ok-strip {
@@ -135,19 +144,23 @@ body {
 /* Bill stat cards — three rounded tiles, big numbers */
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 6px; }
 .stat {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 10px 6px; border-radius: 14px; text-align: center;
-  background: var(--card); border: 1px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 6px 12px; border-radius: 18px; text-align: center;
+  background: var(--card-solid); border: 1px solid var(--line);
 }
-.stat-ic { font-size: 22px; line-height: 1; }
+[data-theme='light'] .stat { box-shadow: 0 4px 16px rgba(16, 42, 67, .07); }
+.stat-ic {
+  width: 42px; height: 42px; border-radius: 12px; font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); margin-bottom: 2px;
+}
+.stat:nth-child(1) .stat-ic { background: rgba(54, 169, 225, .14); }
+.stat:nth-child(2) .stat-ic { background: rgba(8, 166, 106, .14); }
+.stat:nth-child(3) .stat-ic { background: rgba(245, 158, 11, .14); }
 .stat-val { font-size: 19px; font-weight: 700; }
-.stat-lb { font-size: 13px; color: var(--muted); }
-.stat-main { background: var(--accent-soft); border-color: var(--accent); }
+.stat-lb { font-size: 12.5px; color: var(--muted); }
+.stat-main { background: var(--card-solid); }
 .stat-main .stat-val { color: var(--accent); font-size: 20px; }
-[data-theme='light'] .stat:nth-child(1) { background: #E5F1FF; border-color: #BFDBFE; }
-[data-theme='light'] .stat:nth-child(1) .stat-val { color: #2563EB; }
-[data-theme='light'] .stat:nth-child(3) { background: #F3E8FF; border-color: #DDD6FE; }
-[data-theme='light'] .stat:nth-child(3) .stat-val { color: #7C3AED; }
 .forecast-strip {
   margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; font-size: 14px;
   background: rgba(251, 191, 36, .12); color: var(--warn); line-height: 1.7;
@@ -162,31 +175,36 @@ body {
 
 .app { max-width: 480px; margin: 0 auto; padding: 10px 14px 84px; min-height: 100dvh; }
 
-/* Compact header row — logo left, gear right, tagline tucked under */
-.top { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; position: relative; }
+/* Navy brand band — bleeds to the screen edges, rounded bottom like the mockup */
+.top {
+  display: flex; align-items: center; gap: 10px; position: relative;
+  margin: -10px -14px 12px; padding: 14px 16px 16px;
+  background: var(--navy-grad); color: #fff;
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 6px 22px rgba(7, 59, 112, .35);
+}
 .logo {
-  width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; font-size: 21px;
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; font-size: 22px;
   display: flex; align-items: center; justify-content: center;
-  background: var(--grad); box-shadow: 0 4px 14px rgba(5,150,105,.3);
+  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255,255,255,.25);
+  box-shadow: none;
 }
 .top-txt { flex: 1; min-width: 0; }
-.top h1 {
-  margin: 0; font-size: 21px; line-height: 1.1;
-  background: linear-gradient(135deg, #10B981, #2563EB);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.tagline { margin: 1px 0 0; color: var(--muted); font-size: 12px; }
+.top h1 { margin: 0; font-size: 21px; line-height: 1.1; color: #fff; }
+[data-theme='light'] .top h1 { background: none; -webkit-background-clip: initial; background-clip: initial; }
+.tagline { margin: 1px 0 0; color: rgba(255, 255, 255, .75); font-size: 12px; }
 .lang-pill {
   flex-shrink: 0; padding: 8px 14px; font-size: 13px; font-weight: 700;
-  border: 0; border-radius: 999px; background: var(--navy); color: #fff; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px;
+  background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer;
 }
-.wake { position: absolute; top: 100%; inset-inline-start: 0; margin: 4px 0 0; font-size: 12px; color: var(--warn); }
+.wake { position: absolute; top: 100%; inset-inline-start: 16px; margin: 4px 0 0; font-size: 12px; color: var(--warn); }
 .gear {
   width: 40px; height: 40px; font-size: 19px; line-height: 1; flex-shrink: 0;
-  border: 1px solid var(--line); border-radius: 12px;
-  background: var(--card); color: var(--muted); cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .3); border-radius: 12px;
+  background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer;
 }
-.gear:hover { color: var(--ink); border-color: var(--accent); }
+.gear:hover { background: rgba(255, 255, 255, .24); }
 
 /* The big mic — the heart of the app */
 .mic {
@@ -228,12 +246,7 @@ body {
 }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 .card.center { text-align: center; }
-/* Navy header band — bleeds to the card's top corners */
-.card h2 {
-  margin: -18px -16px 14px; padding: 12px 16px; font-size: 17px; text-align: center;
-  background: linear-gradient(135deg, #123B70, #1E4D8F); color: #fff;
-  border-radius: 17px 17px 0 0;
-}
+.card h2 { margin: 0 0 12px; font-size: 18px; text-align: center; color: var(--ink); }
 
 .ref-big {
   text-align: center; font-size: 34px; font-weight: 700; letter-spacing: 2px;
@@ -349,27 +362,26 @@ body {
 }
 .mini-mic.is-live { border-color: var(--danger); color: var(--danger); background: rgba(248, 113, 113, .12); }
 
-/* Bottom tab bar — 3 jobs: bill, appliances, units */
+/* Bottom tab bar — navy pill bar, emerald active tab */
 .tabs {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 480px; display: flex; gap: 6px;
-  background: var(--navy); border-top: 0;
-  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
-  box-shadow: 0 -4px 20px rgba(18, 59, 112, .3);
+  background: var(--navy-grad); border-top: 0;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  box-shadow: 0 -6px 24px rgba(7, 59, 112, .4);
 }
 .tab {
-  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 8px 4px; font-size: 12px; font-weight: 700;
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 8px 4px; font-size: 11.5px; font-weight: 700;
   border: 0; border-radius: 14px; background: transparent;
-  color: rgba(255, 255, 255, .62); cursor: pointer;
+  color: rgba(255, 255, 255, .6); cursor: pointer;
 }
-.tab.is-on { background: rgba(16, 185, 129, .25); color: #4ADE80; }
-.tab::before { font-size: 22px; line-height: 1; }
+.tab.is-on { background: rgba(8, 166, 106, .3); color: #5FF2B0; }
+.tab::before { font-size: 21px; line-height: 1; }
 .tab:nth-child(1)::before { content: '🏠'; }
 .tab:nth-child(2)::before { content: '🧾'; }
 .tab:nth-child(3)::before { content: '🔌'; }
 .tab:nth-child(4)::before { content: '💡'; }
-.tab.is-on { background: rgba(16, 185, 129, .25); color: #4ADE80; }
 
 /* Appliances list */
 .appliance-row {
@@ -450,7 +462,15 @@ body {
 
 /* "بل سمجھیے" explainer */
 .explain { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
-.explain summary { cursor: pointer; font-weight: 700; font-size: 17px; color: var(--accent); }
+.explain summary {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer; font-weight: 700; font-size: 16px; color: var(--accent);
+  padding: 13px; border-radius: 14px; list-style: none;
+  border: 1.5px solid var(--accent); background: var(--accent-soft);
+}
+.explain summary::-webkit-details-marker { display: none; }
+.explain summary::after { content: '▾'; font-size: 14px; transition: transform .15s ease; }
+.explain[open] summary::after { transform: rotate(180deg); }
 .explain dl { margin: 12px 0; }
 .ex-row { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
 .ex-row:last-child { border-bottom: none; }
@@ -662,10 +682,10 @@ body {
 
 /* ---------- Redesign pass: quick tiles, hero extras, bill header, history, tips ---------- */
 
-/* typed row inside the emerald hero — white field on gradient */
+/* typed row inside the mic card */
 .hero-typed { margin-top: 10px; }
-.hero-typed input { background: #fff; border-color: transparent; color: #17352a; padding: 10px 12px; font-size: 17px; }
-.hero-typed button { background: rgba(255,255,255,.95); color: var(--accent); width: 48px; }
+.hero-typed input { background: var(--card); border-color: var(--line); color: var(--ink); padding: 10px 12px; font-size: 17px; }
+.hero-typed button { background: var(--grad); color: #fff; width: 48px; }
 
 /* Quick-action tile grid on home */
 .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
@@ -735,3 +755,146 @@ body {
 .tic-3.tic-check { color: #ef4444; }
 .tip-body { flex: 1; min-width: 0; }
 .tip-body .hint { margin: 0; }
+
+/* ---------- Full redesign pass — mockup-faithful component layer ---------- */
+
+/* Inner-screen band — navy strip under the brand header: back + title + sub */
+.page-head {
+  display: flex; align-items: center; gap: 10px;
+  margin: -12px -14px 12px; padding: 12px 16px;
+  background: var(--navy-grad); color: #fff;
+}
+.page-head-back {
+  width: 38px; height: 38px; flex-shrink: 0; font-size: 19px; line-height: 1;
+  border: 1px solid rgba(255,255,255,.3); border-radius: 11px;
+  background: rgba(255,255,255,.14); color: #fff; cursor: pointer;
+}
+.page-head-txt { flex: 1; min-width: 0; }
+.page-head-title { margin: 0; font-size: 18px; font-weight: 800; color: #fff; }
+.page-head-sub { margin: 1px 0 0; font-size: 12px; color: rgba(255,255,255,.75); }
+.page-head-ic {
+  width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+}
+
+/* Green "Bill is ready" banner on the bill screen */
+.ready-strip {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 14px;
+  background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent);
+}
+.ready-strip .rs-ic {
+  width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #fff; font-weight: 800;
+}
+.ready-strip strong { font-size: 16px; }
+.ready-strip small { display: block; font-weight: 400; color: var(--muted); }
+
+/* "Quick actions" heading row */
+.quick-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin: 18px 2px 8px;
+}
+.quick-head h3 { margin: 0; font-size: 16px; color: var(--ink); }
+.quick-head small { color: var(--muted); font-size: 12px; }
+
+/* Appliance rows — icon chip + name + estimate + controls */
+.app-ic {
+  width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; font-size: 19px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(54, 169, 225, .13);
+}
+.appliance-row { padding: 12px 12px; border-radius: 16px; }
+.appliance-row:nth-of-type(4n+2) .app-ic { background: rgba(8,166,106,.13); }
+.appliance-row:nth-of-type(4n+3) .app-ic { background: rgba(245,158,11,.13); }
+.appliance-row:nth-of-type(4n+4) .app-ic { background: rgba(139,92,246,.13); }
+
+/* Ask-a-question — chat look inside the bill card */
+.ask-thread { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.chat-row { display: flex; gap: 8px; align-items: flex-end; }
+.chat-row.user { flex-direction: row-reverse; }
+.chat-av {
+  width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--navy-grad); color: #fff;
+}
+.chat-row.user .chat-av { background: var(--accent-soft); color: var(--accent); }
+.chat-bubble {
+  max-width: 82%; padding: 10px 14px; font-size: 15px; line-height: 1.7;
+  border-radius: 16px; background: var(--accent-soft); color: var(--ink);
+  border-start-end-radius: 4px;
+}
+.chat-row.user .chat-bubble {
+  background: var(--navy-grad); color: #fff;
+  border-start-end-radius: 16px; border-start-start-radius: 4px;
+}
+.ask-sugs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.ask-sug {
+  padding: 7px 13px; font-size: 13px; font-weight: 600; border-radius: 999px;
+  border: 1.5px solid var(--accent); background: transparent; color: var(--accent);
+  cursor: pointer;
+}
+.ask-sug:hover { background: var(--accent-soft); }
+.ask-input { display: flex; gap: 8px; margin-top: 12px; }
+.ask-input input {
+  flex: 1; padding: 12px 14px; font-size: 15px; border: 1.5px solid var(--line);
+  border-radius: 999px; background: var(--card-solid); color: var(--ink);
+}
+.ask-input input:focus { border-color: var(--accent); outline: none; box-shadow: var(--ring); }
+.ask-input button {
+  width: 46px; height: 46px; flex-shrink: 0; border: 0; border-radius: 50%;
+  background: var(--grad); color: #fff; font-size: 18px; cursor: pointer;
+}
+.ask-voice {
+  margin-top: 0 !important; padding: 0 !important; border-radius: 50% !important;
+  border: 1.5px solid var(--accent) !important; background: var(--accent-soft) !important;
+  color: var(--accent) !important; font-size: 17px !important;
+}
+
+/* Bill-photo capture screen — the mockup's camera card */
+.cap-hero {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 20px 14px 16px; text-align: center;
+}
+.cap-phone {
+  width: 110px; height: 150px; margin-bottom: 8px; border-radius: 18px;
+  border: 4px solid var(--navy); background: var(--card-solid);
+  box-shadow: 0 12px 30px rgba(7,59,112,.22);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  position: relative;
+}
+.cap-phone::before { content: '🧾'; font-size: 44px; }
+.cap-phone::after {
+  content: '✓'; position: absolute; bottom: -10px; inset-inline-end: -10px;
+  width: 34px; height: 34px; border-radius: 50%; font-size: 17px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #fff; border: 3px solid var(--card-solid);
+}
+.cap-title { margin: 6px 0 0; font-size: 19px; font-weight: 800; }
+.cap-sub { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; max-width: 280px; }
+.cap-actions { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 16px; }
+.cap-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 15px; font-size: 16px; font-weight: 700; border-radius: 14px; cursor: pointer;
+}
+.cap-btn.cam { border: 0; background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(8,166,106,.3); }
+.cap-btn.up { border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
+.cap-btn.is-busy { opacity: .6; pointer-events: none; }
+
+/* Tips hero — "سب سے زیادہ خرچ" header card like the mockup AC card */
+.tip-hero-ic {
+  width: 54px; height: 54px; border-radius: 16px; font-size: 26px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); margin-bottom: 2px;
+}
+
+/* Settings sheet — clean list rows */
+.sheet-row .set-lb { display: flex; align-items: center; gap: 8px; }
+.seg button.is-on { background: var(--grad); }
+
+/* history rows — month chip + units + amount like the mockup list */
+.hist-block { background: var(--card-solid); border-radius: 16px; }
+.hist-row { padding: 9px 0; }
+.hist-row span[dir='ltr']:first-child { color: var(--muted); }
